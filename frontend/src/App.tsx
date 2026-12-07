@@ -1,7 +1,7 @@
 import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
 import ProtectedRoute from './router/ProtectedRoute';
-import DashboardPage from './pages/admin/DashboardPage';
-import AdminLayout from './layouts/admin/AdminLayout';
+import DashboardPage from './admin/pages/DashboardPage';
+import AdminLayout from './admin/ui/AdminLayout';
 
 // Set to false to require authentication.
 const DISABLE_AUTH = true;
