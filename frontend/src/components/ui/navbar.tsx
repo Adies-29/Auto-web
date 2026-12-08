@@ -26,7 +26,7 @@ const NAV_ITEMS = [
 const SECTION_IDS = NAV_ITEMS.map((item) => item.id);
 
 /** Ganti dengan route halaman login, contoh "/login". */
-const LOGIN_HREF = "#login";
+const LOGIN_HREF = "login";
 
 function CarIcon({
   className,
