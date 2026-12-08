@@ -5,6 +5,7 @@ import {
   Comment01Icon,
   DashboardSquare02Icon,
   Logout01Icon,
+  Settings01Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -31,6 +32,7 @@ const menuItems = [
   { label: 'Ulasan', url: '/admin/reviews', icon: Comment01Icon },
   { label: 'Pengguna', url: '/admin/users', icon: UserGroupIcon },
   { label: 'Model AI', url: '/admin/models', icon: AiBrain01Icon },
+  { label: 'Settings', url: '/admin/settings', icon: Settings01Icon },
 ];
 
 export default function AdminLayout() {
@@ -81,6 +83,16 @@ export default function AdminLayout() {
         <SidebarFooter>
           <SidebarMenu>
             <SidebarMenuItem>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={() => navigate('/')}
+              >
+                Lihat Landing
+              </Button>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
               <SidebarMenuButton onClick={handleLogout}>
                 <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
                 <span>Logout</span>
@@ -94,11 +106,6 @@ export default function AdminLayout() {
         <header className="flex h-14 items-center gap-2 border-b px-4">
           <SidebarTrigger />
           <h2 className="font-semibold">Admin Panel</h2>
-          <div className="ml-auto">
-            <Button variant="outline" size="sm" onClick={() => navigate('/')}>
-              <Link to="/">Lihat Landing</Link>
-            </Button>
-          </div>
         </header>
 
         <main className="flex-1 p-6">
