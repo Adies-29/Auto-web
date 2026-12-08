@@ -87,8 +87,13 @@ export default function AdminLayout() {
           <SidebarTrigger />
           <h2 className="font-semibold">Admin Panel</h2>
           <div className="ml-auto">
-            <Button variant="outline" size="sm" onClick={() => navigate('/')}>
-              <Link to="/">Lihat Landing</Link>
+            <Button
+              render={<Link to="/" />}
+              nativeButton={false}
+              variant="outline"
+              size="sm"
+            >
+              Lihat Landing
             </Button>
           </div>
         </header>
