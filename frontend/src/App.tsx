@@ -5,6 +5,7 @@ import AnalyticsPage from './admin/pages/AnalyticsPage';
 import ReviewsPage from './admin/pages/ReviewsPage';
 import UsersPage from './admin/pages/UsersPage';
 import ModelsPage from './admin/pages/ModelsPage';
+import SettingsPage from './admin/pages/SettingsPage';
 import AdminLayout from './admin/layout/AdminLayout';
 import ProtectedRoute from './router/ProtectedRoute';
 import LandingPage from './pages/LandingPage';
@@ -37,6 +38,7 @@ function App() {
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="models" element={<ModelsPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>
       </Routes>
