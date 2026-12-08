@@ -1,5 +1,6 @@
 ﻿import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  AiBrain01Icon,
   Analytics01Icon,
   Comment01Icon,
   DashboardSquare02Icon,
@@ -29,6 +30,7 @@ const menuItems = [
   { label: 'Analytics', url: '/admin/analytics', icon: Analytics01Icon },
   { label: 'Ulasan', url: '/admin/reviews', icon: Comment01Icon },
   { label: 'Pengguna', url: '/admin/users', icon: UserGroupIcon },
+  { label: 'Model AI', url: '/admin/models', icon: AiBrain01Icon },
 ];
 
 export default function AdminLayout() {
