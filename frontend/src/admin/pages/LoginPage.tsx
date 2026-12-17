@@ -15,9 +15,16 @@ export default function LoginPage() {
   };
 
   const errorMessage = loginMutation.isError
-    ? (loginMutation.error as { response?: { status?: number } }).response?.status === 401
-      ? 'Email atau password salah.'
-      : 'Tidak bisa masuk. Periksa koneksi lalu coba lagi.'
+    ? (() => {
+        const error = loginMutation.error;
+        if (error instanceof Error && error.message === 'Akun ini bukan akun admin.') {
+          return error.message;
+        }
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        if (status === 401) return 'Email atau password salah.';
+        if (status === 403) return 'Email belum diverifikasi atau akun tidak diizinkan.';
+        return 'Tidak bisa masuk. Periksa koneksi lalu coba lagi.';
+      })()
     : null;
 
   const inputClass =

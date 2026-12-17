@@ -21,6 +21,9 @@ export type LoginResponse = {
 
 export const login = async (payload: LoginRequest): Promise<LoginResponse> => {
   const res = await api.post<LoginResponse>('/auth/login', payload);
+  if (res.data.user.role !== 'ADMIN') {
+    throw new Error('Akun ini bukan akun admin.');
+  }
   return res.data;
 };
 
