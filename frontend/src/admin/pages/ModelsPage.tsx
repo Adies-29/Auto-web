@@ -9,7 +9,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -21,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 import {
   useActivateModelVersion,
   useAddModelVersion,
@@ -151,10 +151,7 @@ function AddVersionSheet({ model }: { model: AiModel }) {
               <Button type="button" variant="outline" onClick={close}>
                 Batal
               </Button>
-              <Button
-                type="submit"
-                disabled={addVersion.isPending}
-              >
+              <Button type="submit" disabled={addVersion.isPending}>
                 {addVersion.isPending ? 'Menyimpan...' : 'Simpan versi'}
               </Button>
             </DialogFooter>
@@ -162,6 +159,79 @@ function AddVersionSheet({ model }: { model: AiModel }) {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+type VersionRowProps = {
+  version: ModelVersion;
+  isActive: boolean;
+  activating: boolean;
+  busy: boolean;
+  onActivate: () => void;
+  onDelete: () => void;
+};
+
+function VersionRow({
+  version,
+  isActive,
+  activating,
+  busy,
+  onActivate,
+  onDelete,
+}: VersionRowProps) {
+  return (
+    <li className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+      {/* Penanda: terisi = dipakai sekarang, kosong = tersimpan */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'size-2.5 shrink-0 rounded-full',
+          isActive
+            ? 'bg-foreground ring-4 ring-foreground/10'
+            : 'border border-muted-foreground/40',
+        )}
+      />
+
+      <div className="min-w-0 flex-1">
+        <p className="flex items-baseline gap-2 text-sm font-medium">
+          {version.version}
+          {isActive && (
+            <span className="text-xs font-normal text-muted-foreground">
+              Sedang dipakai
+            </span>
+          )}
+        </p>
+        <p className="truncate text-xs text-muted-foreground">
+          {versionMeta(version)}
+        </p>
+        {isActive && version.notes && (
+          <p className="mt-0.5 truncate text-xs text-muted-foreground/80">
+            {version.notes}
+          </p>
+        )}
+      </div>
+
+      {!isActive && (
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onActivate}
+          >
+            {activating ? 'Mengaktifkan...' : 'Jadikan aktif'}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            onClick={onDelete}
+          >
+            Hapus
+          </Button>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -217,68 +287,42 @@ function ModelCard({ model }: { model: AiModel }) {
         </div>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-3">
-        {active ? (
-          <div className="flex items-center gap-3 rounded-md border bg-muted/40 px-3 py-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-medium">{active.version}</span>
-                <Badge className="bg-emerald-600/10 text-emerald-700">
-                  Aktif
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {versionMeta(active)}
-              </p>
-            </div>
-            {active.notes && (
-              <p className="ml-auto hidden max-w-56 truncate text-xs text-muted-foreground sm:block">
-                {active.notes}
+      <CardContent>
+        {model.versions.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Belum ada versi. Tambahkan versi pertama.
+          </p>
+        ) : (
+          <>
+            {!active && (
+              <p className="mb-3 text-sm text-muted-foreground">
+                Belum ada versi aktif.
               </p>
             )}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Belum ada versi aktif.</p>
-        )}
-
-        {archived.length > 0 && (
-          <div className="flex flex-col">
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              Versi tersimpan
-            </p>
-            {archived.map((version) => (
-              <div
-                key={version.id}
-                className="flex items-center justify-between gap-3 border-t py-2"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{version.version}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {versionMeta(version)}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={activatingId !== null}
-                    onClick={() => handleActivate(version)}
-                  >
-                    {activatingId === version.id
-                      ? 'Mengaktifkan...'
-                      : 'Jadikan aktif'}
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => setDeleteTarget(version)}
-                  >
-                    Hapus
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+            <ul className="flex flex-col divide-y">
+              {active && (
+                <VersionRow
+                  version={active}
+                  isActive
+                  activating={false}
+                  busy
+                  onActivate={() => {}}
+                  onDelete={() => {}}
+                />
+              )}
+              {archived.map((version) => (
+                <VersionRow
+                  key={version.id}
+                  version={version}
+                  isActive={false}
+                  activating={activatingId === version.id}
+                  busy={activatingId !== null}
+                  onActivate={() => handleActivate(version)}
+                  onDelete={() => setDeleteTarget(version)}
+                />
+              ))}
+            </ul>
+          </>
         )}
       </CardContent>
 

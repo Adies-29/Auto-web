@@ -1,0 +1,9 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: https://api-vps.tigaberlianofficial.web.id/api/v1
+    ports:
+      - "80:80"
+    restart: always

@@ -12,7 +12,7 @@ import { HugeiconsIcon } from '@hugeicons/react';
 import UsersTable from '../components/UsersTable';
 
 export default function UsersPage() {
-  const { data: users, isLoading } = useUsers({});
+  const { data: users, isLoading } = useUsers({ role: 'DRIVER' });
 
   const stats = useMemo(() => {
     const total = users?.length ?? 0;
