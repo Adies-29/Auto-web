@@ -22,6 +22,7 @@ api.interceptors.response.use(
       !isLoginRequest
     ) {
       localStorage.removeItem('accessToken');
+      localStorage.removeItem('adminUser');
       if (window.location.pathname !== '/admin/login') {
         window.location.href = '/admin/login';
       }
