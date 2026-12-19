@@ -3,8 +3,10 @@ import {
   Analytics01Icon,
   Comment01Icon,
   DashboardSquare02Icon,
+  BookUploadIcon,
   Logout01Icon,
   Settings01Icon,
+  Tag01Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
@@ -30,6 +32,8 @@ const menuItems = [
   { label: 'Analytics', url: '/admin/analytics', icon: Analytics01Icon },
   { label: 'Ulasan', url: '/admin/reviews', icon: Comment01Icon },
   { label: 'Pengguna', url: '/admin/users', icon: UserGroupIcon },
+  { label: 'Brand', url: '/admin/brands', icon: Tag01Icon },
+  { label: 'Knowledge', url: '/admin/knowledge', icon: BookUploadIcon },
   // { label: 'Model AI', url: '/admin/models', icon: AiBrain01Icon },
   { label: 'Settings', url: '/admin/settings', icon: Settings01Icon },
 ];
