@@ -4,6 +4,8 @@ import OverviewPage from './admin/pages/OverviewPage';
 import AnalyticsPage from './admin/pages/AnalyticsPage';
 import ReviewsPage from './admin/pages/ReviewsPage';
 import UsersPage from './admin/pages/UsersPage';
+import BrandPage from './admin/pages/BrandPage';
+import KnowledgePage from './admin/pages/KnowledgePage';
 import SettingsPage from './admin/pages/SettingsPage';
 import AdminLayout from './admin/layout/AdminLayout';
 import ProtectedRoute from './router/ProtectedRoute';
@@ -36,6 +38,8 @@ function App() {
             <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="reviews" element={<ReviewsPage />} />
             <Route path="users" element={<UsersPage />} />
+            <Route path="brands" element={<BrandPage />} />
+            <Route path="knowledge" element={<KnowledgePage />} />
             {/*<Route path="models" element={<ModelsPage />} />*/}
             <Route path="settings" element={<SettingsPage />} />
           </Route>
