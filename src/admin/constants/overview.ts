@@ -3,6 +3,7 @@ import {
   Activity01Icon,
   Alert02Icon,
   Car01Icon,
+  Clock01Icon,
   EngineIcon,
   Wrench01Icon,
 } from '@hugeicons/core-free-icons';
@@ -20,7 +21,15 @@ export const healthConfig: ChartConfig = {
   status: { label: 'Kendaraan', color: '#18181b' },
 };
 
-export const buildKpis = (stats?: OverviewStats) => [
+export type OverviewKpi = {
+  label: string;
+  value: string;
+  hint: string;
+  icon: typeof Car01Icon;
+  to?: string;
+};
+
+export const buildKpis = (stats?: OverviewStats): OverviewKpi[] => [
   {
     label: 'Kendaraan Terdaftar',
     value: numberFormat.format(stats?.totalVehicles ?? 0),
@@ -50,6 +59,16 @@ export const buildKpis = (stats?: OverviewStats) => [
     value: numberFormat.format(stats?.pendingMaintenanceCount ?? 0),
     hint: 'Tiket perawatan menunggu',
     icon: Wrench01Icon,
+  },
+  {
+    label: 'Antrean Katalog VIN',
+    value: numberFormat.format(stats?.pendingCatalogVehicles ?? 0),
+    hint:
+      (stats?.pendingCatalogVehicles ?? 0) > 0
+        ? 'Klik untuk verifikasi katalog'
+        : 'Semua kendaraan terverifikasi',
+    icon: Clock01Icon,
+    to: '/admin/vehicle-catalog?tab=pending',
   },
 ];
 

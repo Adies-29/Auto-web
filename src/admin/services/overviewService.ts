@@ -29,6 +29,7 @@ export type OverviewStats = {
   criticalAlertsCount: number;
   unresolvedDtcCount: number;
   pendingMaintenanceCount: number;
+  pendingCatalogVehicles: number;
 };
 
 export type FleetVehicle = {
@@ -68,9 +69,9 @@ export const getFleetLive = (params?: {
   search?: string;
 }) =>
   api
-    .get<{ value: any[] }>('/admin/fleet-live', { params })
+    .get<any[]>('/admin/fleet-live', { params })
     .then((res) =>
-      (res.data.value ?? []).map((v) => ({
+      (res.data ?? []).map((v) => ({
         id: v.id,
         owner: v.owner?.name,
         plate: v.licensePlate,

@@ -1,3 +1,5 @@
+import { Container } from "@/components/ui/container";
+
 /* ------------------------------------------------------------------ */
 /* DATA — ganti isi di bagian ini saja (nama, harga, link, gambar).    */
 /* ------------------------------------------------------------------ */
@@ -7,7 +9,7 @@
 type StoreLink = { label: string; url: string };
 
 const product = {
-  name: 'AUTO Adapter Pro',
+  name: 'AUTO OBD II Pro',
   tagline:
     'Adapter OBD-II WiFi yang menghubungkan mobil Anda ke aplikasi AUTO, untuk membaca data mesin dan kode gangguan langsung dari ponsel.',
   price: 150000, // dalam rupiah
@@ -15,9 +17,7 @@ const product = {
   specs: [
     { label: 'Koneksi', value: 'WiFi' },
     { label: 'Port', value: 'OBD-II, 16 pin' },
-    { label: 'Aplikasi', value: 'AUTO' },
-    { label: 'Fungsi', value: 'Data live, kode gangguan (DTC), diagnosis' },
-    { label: 'Cocok untuk', value: 'Pemakaian harian dan pemantauan armada' },
+    { label: 'Aplikasi', value: 'AUTO Mobile' },
   ],
   links: [
     { label: 'Beli di Shopee', url: 'https://shopee.co.id/' },
@@ -70,7 +70,7 @@ const rupiah = new Intl.NumberFormat('id-ID', {
 
 function ProductVisual() {
   return (
-    <div className="relative flex min-h-[360px] items-center justify-center overflow-hidden rounded-[2rem] bg-zinc-900 lg:min-h-[600px]">
+    <div className="relative  min-h-65 items-center justify-center overflow-hidden rounded-3xl bg-zinc-900 lg:min-h-105">
       <div className="absolute left-6 top-6 flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-white/45">
         <span>OBD-II</span>
         <span className="h-px w-6 bg-white/25" />
@@ -81,7 +81,7 @@ function ProductVisual() {
         <img
           src={product.image}
           alt={product.name}
-          className="relative h-full max-h-[520px] w-full object-contain p-10"
+          className="relative h-full max-h-95 w-full object-contain p-8"
         />
       ) : (
         // Placeholder sampai foto produk tersedia
@@ -89,7 +89,7 @@ function ProductVisual() {
           viewBox="0 0 64 64"
           aria-label="Foto produk menyusul"
           role="img"
-          className="size-40 text-white/20"
+          className="size-28 text-white/20"
           fill="none"
           stroke="currentColor"
           strokeWidth="1.25"
@@ -109,10 +109,11 @@ export default function PurchasePage() {
   const [primary, ...others] = product.links;
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12 sm:py-20">
+    <Container>
+      <div className="py-10 sm:py-14">
       {/* Produk */}
-      <section className="grid gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+      <section className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <div>
           <ProductVisual />
         </div>
 
@@ -120,22 +121,22 @@ export default function PurchasePage() {
           <p className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-500">
             Adapter OBD-II
           </p>
-          <h1 className="mt-4 font-serif text-[clamp(2.5rem,5vw,4rem)] leading-[1.02] tracking-tight">
+          <h1 className="mt-4 font-serif text-[clamp(2rem,3.6vw,2.75rem)] leading-[1.05] tracking-tight">
             {product.name}
           </h1>
-          <p className="mt-5 max-w-md text-base leading-relaxed text-zinc-600">
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-zinc-600">
             {product.tagline}
           </p>
 
-          <p className="mt-8 text-4xl font-semibold tabular-nums tracking-tight">
+          <p className="mt-6 text-3xl font-semibold tabular-nums tracking-tight">
             {rupiah.format(product.price)}
           </p>
 
-          <dl className="mt-8 border-t border-zinc-300">
+          <dl className="mt-6 border-t border-zinc-300">
             {product.specs.map((spec) => (
               <div
                 key={spec.label}
-                className="grid grid-cols-[7.5rem_1fr] gap-4 border-b border-zinc-300 py-3.5 text-sm"
+                className="grid grid-cols-[7.5rem_1fr] gap-4 border-b border-zinc-300 py-3 text-sm"
               >
                 <dt className="text-zinc-500">{spec.label}</dt>
                 <dd className="font-medium text-zinc-900">{spec.value}</dd>
@@ -143,13 +144,13 @@ export default function PurchasePage() {
             ))}
           </dl>
 
-          <div className="mt-8 flex flex-col gap-3">
+          <div className="mt-6 flex flex-col gap-3">
             {primary && (
               <a
                 href={primary.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-13 items-center justify-center rounded-full bg-zinc-900 px-8 text-sm font-medium text-white transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
+                className="inline-flex h-12 items-center justify-center rounded-full bg-zinc-900 px-8 text-sm font-medium text-white transition-colors hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 focus-visible:ring-offset-2"
               >
                 {primary.label}
               </a>
@@ -177,38 +178,18 @@ export default function PurchasePage() {
         </div>
       </section>
 
-      {/* Cara pakai */}
-      <section className="mt-24 sm:mt-32" aria-label="Cara pemasangan">
-        <h2 className="max-w-md font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
-          Terpasang dalam tiga langkah
-        </h2>
-        <ol className="mt-10 grid gap-x-10 gap-y-8 md:grid-cols-3">
-          {steps.map((step, index) => (
-            <li key={step.title} className="border-t border-zinc-900 pt-4">
-              <span className="font-mono text-xs text-zinc-500">
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-                {step.body}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
       {/* FAQ */}
       <section
-        className="mt-24 grid gap-8 sm:mt-32 lg:grid-cols-[1fr_1.6fr] lg:gap-16"
+        className="mt-16 grid gap-6 sm:mt-20 lg:grid-cols-[1fr_1.6fr] lg:gap-12"
         aria-label="Pertanyaan umum"
       >
-        <h2 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">
+        <h2 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">
           Pertanyaan umum
         </h2>
         <div className="divide-y divide-zinc-300 border-y border-zinc-300">
           {faqs.map((item) => (
-            <details key={item.q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium">
+            <details key={item.q} className="group py-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-medium">
                 {item.q}
                 <span
                   aria-hidden="true"
@@ -224,6 +205,7 @@ export default function PurchasePage() {
           ))}
         </div>
       </section>
-    </main>
+      </div>
+    </Container>
   );
 }

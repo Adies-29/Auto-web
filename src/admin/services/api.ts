@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:3001/api/v1',
+  baseURL: import.meta.env.VITE_API_URL
 });
 
 api.interceptors.request.use((config) => {
@@ -11,3 +11,22 @@ api.interceptors.request.use((config) => {
   }
   return config;
 });
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const isLoginRequest = String(error?.config?.url ?? '').includes('/auth/login');
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      !isLoginRequest
+    ) {
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('adminUser');
+      if (window.location.pathname !== '/admin/login') {
+        window.location.href = '/admin/login';
+      }
+    }
+    return Promise.reject(error);
+  },
+);
