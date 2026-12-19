@@ -1,6 +1,7 @@
-﻿import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Analytics01Icon,
+  Car02Icon,
   Comment01Icon,
   DashboardSquare02Icon,
   BookUploadIcon,
@@ -19,6 +20,7 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -26,14 +28,25 @@ import {
   SidebarInset,
 } from '@/components/ui/sidebar';
 import { Button } from '@/components/ui/button';
+import { useOverview } from '../hooks/useOverview';
+import {
+  canManageVehicleCatalog,
+  logout,
+  useCurrentAdmin,
+} from '../services/authService';
 
-const menuItems = [
+const baseMenuItems = [
   { label: 'Overview', url: '/admin', icon: DashboardSquare02Icon },
   { label: 'Analytics', url: '/admin/analytics', icon: Analytics01Icon },
   { label: 'Ulasan', url: '/admin/reviews', icon: Comment01Icon },
   { label: 'Pengguna', url: '/admin/users', icon: UserGroupIcon },
-  { label: 'Brand', url: '/admin/brands', icon: Tag01Icon },
   { label: 'Knowledge', url: '/admin/knowledge', icon: BookUploadIcon },
+  {
+    label: 'Katalog Kendaraan',
+    url: '/admin/vehicle-catalog',
+    icon: Car02Icon,
+    requiresCatalogPermission: true,
+  },
   // { label: 'Model AI', url: '/admin/models', icon: AiBrain01Icon },
   { label: 'Settings', url: '/admin/settings', icon: Settings01Icon },
 ];
@@ -41,10 +54,20 @@ const menuItems = [
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { data: currentAdmin } = useCurrentAdmin();
+  const canViewCatalog = canManageVehicleCatalog(
+    currentAdmin ?? null,
+    import.meta.env.DEV,
+  );
+  const { data: overviewStats } = useOverview();
+  const pendingCatalogCount = overviewStats?.pendingCatalogVehicles ?? 0;
+
+  const visibleMenuItems = baseMenuItems.filter(
+    (item) => !item.requiresCatalogPermission || canViewCatalog,
+  );
 
   const handleLogout = () => {
-    // sementara: nanti pakai authStore
-    localStorage.removeItem('accessToken');
+    logout();
     navigate('/admin/login');
   };
 
@@ -60,7 +83,7 @@ export default function AdminLayout() {
             <SidebarGroupLabel>Menu</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {menuItems.map((item) => {
+                {visibleMenuItems.map((item) => {
                   const isActive =
                     item.url === '/admin'
                       ? location.pathname === '/admin'
@@ -75,6 +98,12 @@ export default function AdminLayout() {
                         <HugeiconsIcon icon={item.icon} strokeWidth={2} />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
+                      {item.requiresCatalogPermission &&
+                        pendingCatalogCount > 0 && (
+                          <SidebarMenuBadge className="bg-amber-500/15 text-amber-800 dark:text-amber-300">
+                            {pendingCatalogCount}
+                          </SidebarMenuBadge>
+                        )}
                     </SidebarMenuItem>
                   );
                 })}
