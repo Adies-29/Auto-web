@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { Cell, Pie, PieChart } from 'recharts';
 import {
@@ -39,22 +40,45 @@ export default function OverviewPage() {
   const healthData = buildHealthData(stats);
   const kpis = buildKpis(stats);
 
-  const kpiCards = kpis.map((kpi) => (
-    <Card key={kpi.label} size="sm">
-      <CardHeader>
-        <CardDescription className="flex items-center gap-1.5">
-          <HugeiconsIcon icon={kpi.icon} strokeWidth={2} className="size-3.5" />
-          {kpi.label}
-        </CardDescription>
-        <CardTitle className="text-2xl font-semibold tabular-nums">
-          {kpi.value}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex items-center gap-1.5 text-muted-foreground">
-        {kpi.hint}
-      </CardContent>
-    </Card>
-  ));
+  const kpiCards = kpis.map((kpi) => {
+    const cardContent = (
+      <Card
+        size="sm"
+        className={
+          kpi.to
+            ? 'h-full transition-colors hover:bg-muted/30 hover:ring-foreground/20'
+            : 'h-full'
+        }
+      >
+        <CardHeader>
+          <CardDescription className="flex items-center gap-1.5">
+            <HugeiconsIcon icon={kpi.icon} strokeWidth={2} className="size-3.5 shrink-0" />
+            <span className="truncate">{kpi.label}</span>
+          </CardDescription>
+          <CardTitle className="text-2xl font-semibold tabular-nums">
+            {kpi.value}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex items-center gap-1.5 text-muted-foreground">
+          {kpi.hint}
+        </CardContent>
+      </Card>
+    );
+
+    if (kpi.to) {
+      return (
+        <Link
+          key={kpi.label}
+          to={kpi.to}
+          className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {cardContent}
+        </Link>
+      );
+    }
+
+    return <div key={kpi.label}>{cardContent}</div>;
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -65,7 +89,7 @@ export default function OverviewPage() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {kpiCards}
       </div>
 

@@ -29,6 +29,7 @@ export type OverviewStats = {
   criticalAlertsCount: number;
   unresolvedDtcCount: number;
   pendingMaintenanceCount: number;
+  pendingCatalogVehicles: number;
 };
 
 export type FleetVehicle = {
