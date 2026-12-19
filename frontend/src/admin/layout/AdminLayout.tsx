@@ -7,7 +7,6 @@ import {
   BookUploadIcon,
   Logout01Icon,
   Settings01Icon,
-  Tag01Icon,
   UserGroupIcon,
 } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
