@@ -58,8 +58,6 @@ const FOOTER_COLUMNS: readonly FooterColumn[] = [
 ];
 
 const COPYRIGHT_TEXT = '© 2026 AUTO Mobile. All rights reserved.';
-const DISCLAIMER_TEXT =
-  'OBD-II data is informational and does not replace confirmed mechanical diagnosis.';
 
 /**
  * Deep-navy Footer (#contact) with Download Now CTA, store pills,
@@ -183,7 +181,7 @@ export class FooterSection {
         {/* Bottom bar */}
         <div className="flex flex-col gap-3 border-t border-white/15 pt-8 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>{COPYRIGHT_TEXT}</p>
-          <p className="text-xs text-white/50">{DISCLAIMER_TEXT}</p>
+          
         </div>
       </footer>
     ) as HTMLElement;

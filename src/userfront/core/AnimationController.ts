@@ -101,6 +101,14 @@ export class AnimationController implements Destroyable {
     }
   }
 
+  public revealClipImmediately(items: readonly HTMLElement[]): void {
+    for (const item of items) {
+      item.style.transition = 'none';
+      item.style.transform = 'none';
+      item.style.opacity = '1';
+    }
+  }
+
   public runClipReveal(
     items: readonly HTMLElement[],
     options: ClipRevealOptions = {},

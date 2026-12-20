@@ -5,8 +5,9 @@ import type { Destroyable } from '../types/index.ts';
 
 export interface LoaderElements {
   curtain: HTMLElement;
-  wordmark: HTMLElement;
+  title: HTMLElement;
   progressFill: HTMLElement;
+  heroTitle: HTMLElement;
 }
 
 export interface LoaderControllerOptions {
@@ -14,10 +15,11 @@ export interface LoaderControllerOptions {
   animation: AnimationController;
   scroll: ScrollController;
   onReady: () => void;
+  onTitleArrived: () => void;
 }
 
 const SCROLL_LOCK_KEY = 'loader';
-const WORDMARK_SPRING = { tension: 200, friction: 22 } as const;
+const TITLE_SPRING = { tension: 200, friction: 22 } as const;
 
 /**
  * Manages the initial deep-navy curtain loader:
@@ -29,18 +31,21 @@ export class LoaderController implements Destroyable {
   readonly #animation: AnimationController;
   readonly #scroll: ScrollController;
   readonly #onReady: () => void;
+  readonly #onTitleArrived: () => void;
 
   #minTimerId: number | null = null;
   #maxTimerId: number | null = null;
   #exitTimerId: number | null = null;
   #hasStartedExit: boolean = false;
   #onLoadBound: (() => void) | null = null;
+  #titleFlight: Animation | null = null;
 
   constructor(options: LoaderControllerOptions) {
     this.#elements = options.elements;
     this.#animation = options.animation;
     this.#scroll = options.scroll;
     this.#onReady = options.onReady;
+    this.#onTitleArrived = options.onTitleArrived;
   }
 
   public start(): void {
@@ -56,9 +61,9 @@ export class LoaderController implements Destroyable {
     const progressDurationMs = Math.max(0, minVisibleMs - progressDelayMs);
 
     this.#animation.animator.animate(
-      this.#elements.wordmark,
+      this.#elements.title,
       { opacity: 1, y: 0 },
-      WORDMARK_SPRING,
+      TITLE_SPRING,
       { from: { opacity: 0, y: 16 } },
     );
 
@@ -107,6 +112,10 @@ export class LoaderController implements Destroyable {
       window.clearTimeout(this.#exitTimerId);
       this.#exitTimerId = null;
     }
+    this.#titleFlight?.cancel();
+    this.#titleFlight = null;
+    this.#animation.animator.cancel(this.#elements.title);
+    this.#elements.title.remove();
     this.#scroll.unlock(SCROLL_LOCK_KEY);
   }
 
@@ -127,15 +136,72 @@ export class LoaderController implements Destroyable {
     this.#onReady();
 
     if (this.#animation.prefersReducedMotion) {
+      this.#elements.title.remove();
       this.#elements.curtain.remove();
+      this.#onTitleArrived();
       return;
     }
 
+    this.#flyTitleToHero();
     this.#elements.curtain.style.transition = `transform ${DESIGN_CONSTANTS.loader.exitMs}ms ${DESIGN_CONSTANTS.easings.easeInOutCubic}`;
     this.#elements.curtain.style.transform = 'translate3d(0, -105%, 0)';
 
     this.#exitTimerId = window.setTimeout(() => {
+      this.#titleFlight?.cancel();
+      this.#titleFlight = null;
+      this.#elements.title.remove();
       this.#elements.curtain.remove();
+      this.#onTitleArrived();
     }, DESIGN_CONSTANTS.loader.exitMs);
+  }
+
+  #flyTitleToHero(): void {
+    const source = this.#elements.title.getBoundingClientRect();
+    const targetWords =
+      this.#elements.heroTitle.querySelectorAll<HTMLElement>('.clip-word');
+    const firstTargetWord = targetWords[0];
+    const lastTargetWord = targetWords[targetWords.length - 1];
+    if (
+      source.width === 0 ||
+      source.height === 0 ||
+      !firstTargetWord ||
+      !lastTargetWord
+    ) {
+      return;
+    }
+
+    const target = firstTargetWord.getBoundingClientRect();
+    const targetTextWidth =
+      lastTargetWord.getBoundingClientRect().right - target.left;
+    if (targetTextWidth <= 0) return;
+
+    this.#animation.animator.cancel(this.#elements.title);
+    this.#elements.title.remove();
+    document.body.append(this.#elements.title);
+    this.#elements.title.style.position = 'fixed';
+    this.#elements.title.style.top = `${source.top}px`;
+    this.#elements.title.style.left = `${source.left}px`;
+    this.#elements.title.style.zIndex = '201';
+    this.#elements.title.style.transformOrigin = 'top left';
+    this.#elements.title.style.willChange = 'auto';
+    this.#elements.title.style.transform = 'none';
+
+    const deltaX = target.left - source.left;
+    const deltaY = target.top - source.top;
+    const scaleX = targetTextWidth / source.width;
+
+    this.#titleFlight = this.#elements.title.animate(
+      [
+        { transform: 'translate3d(0, 0, 0) scale(1, 1)' },
+        {
+          transform: `translate3d(${deltaX}px, ${deltaY}px, 0) scale(${scaleX}, 1)`,
+        },
+      ],
+      {
+        duration: DESIGN_CONSTANTS.loader.exitMs,
+        easing: DESIGN_CONSTANTS.easings.easeInOutCubic,
+        fill: 'forwards',
+      },
+    );
   }
 }

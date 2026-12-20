@@ -48,12 +48,6 @@ export class PageChoreographer implements Destroyable {
   public playHeroEntrance(): void {
     const { hero } = this.#sections;
 
-    this.#animation.runClipReveal(hero.titleWords, {
-      staggerMs: 140,
-      durationMs: 1100,
-      easing: 'easeOutExpo',
-    });
-
     this.#animation.runClipReveal(hero.taglineLines, {
       baseDelayMs: 350,
       staggerMs: 110,
@@ -79,6 +73,10 @@ export class PageChoreographer implements Destroyable {
 
     const heroCarousel = this.#carousels.find((c) => c.id === 'hero-capabilities');
     heroCarousel?.startAutoplay();
+  }
+
+  public finishHeroTitleEntrance(): void {
+    this.#animation.revealClipImmediately(this.#sections.hero.titleWords);
   }
 
   public destroy(): void {
@@ -185,11 +183,7 @@ export class PageChoreographer implements Destroyable {
     const timerId = window.setTimeout(() => {
       this.#clipRevealFallbackTimers.delete(timerId);
       observer.disconnect();
-      for (const target of targets) {
-        target.style.transition = 'none';
-        target.style.transform = 'none';
-        target.style.opacity = '1';
-      }
+      this.#animation.revealClipImmediately(targets);
     }, CLIP_REVEAL_FALLBACK_MS);
     this.#clipRevealFallbackTimers.add(timerId);
 
@@ -445,6 +439,14 @@ export class PageChoreographer implements Destroyable {
         spring: { tension: 300, friction: 22 },
       });
     }
+
+    this.#animation.registerHoverSpring({
+      trigger: trust.cardWrap,
+      target: trust.cardHover,
+      from: { y: 0 },
+      to: { y: -8 },
+      spring: { tension: 300, friction: 22 },
+    });
 
     for (const item of testimonials.cards) {
       this.#animation.registerHoverSpring({

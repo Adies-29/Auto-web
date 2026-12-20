@@ -3,6 +3,8 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { NavLinkItem } from '../types/index.ts';
 import { GOOGLE_PLAY_URL } from '../config/storeLinks.ts';
+import { HERO_TITLE } from '../section/HeroSection.tsx';
+import { createClipWords } from './clip.tsx';
 import { createBrandLogo, createCloseIconSvg } from './icons.tsx';
 import { h } from './jsx.tsx';
 import { createPillLink } from './sharedComponents.tsx';
@@ -19,7 +21,7 @@ const MENU_NAV_LINKS: readonly NavLinkItem[] = [
 
 export interface OverlayRefs {
   loaderCurtain: HTMLElement;
-  loaderWordmark: HTMLElement;
+  loaderTitle: HTMLElement;
   loaderProgress: HTMLElement;
   menuRoot: HTMLElement;
   menuCloseIcon: HTMLElement;
@@ -42,7 +44,7 @@ export class OverlayRenderer {
 
     return {
       loaderCurtain: loader.curtain,
-      loaderWordmark: loader.wordmark,
+      loaderTitle: loader.title,
       loaderProgress: loader.progressFill,
       menuRoot: menu.root,
       menuCloseIcon: menu.closeIcon,
@@ -57,8 +59,9 @@ export class OverlayRenderer {
   }
 
   #buildLoader() {
-    let wordmark!: HTMLElement;
+    let title!: HTMLElement;
     let progressFill!: HTMLElement;
+    const titleWords = createClipWords(HERO_TITLE);
 
     const curtain = (
       <div
@@ -68,16 +71,14 @@ export class OverlayRenderer {
         className="fixed inset-0 z-[200] flex flex-col items-center justify-center gap-8 bg-brand-deep text-white"
       >
         <div
-          data-loader-wordmark=""
-          className="flex items-center gap-3 opacity-0 will-change-transform"
+          data-loader-title=""
+          aria-hidden="true"
+          className="text-[11.1vw] font-medium uppercase leading-[0.85] tracking-[-0.02em] text-white whitespace-nowrap select-none opacity-0 will-change-transform"
           ref={(el) => {
-            wordmark = el as HTMLElement;
+            title = el as HTMLElement;
           }}
         >
-          {createBrandLogo('size-10')}
-          <span className="text-2xl font-medium uppercase tracking-[0.2em]">
-            {BRAND_NAME}
-          </span>
+          {titleWords.node}
         </div>
 
         <div className="w-40 h-px rounded-pill bg-white/20 overflow-hidden">
@@ -92,7 +93,7 @@ export class OverlayRenderer {
       </div>
     ) as HTMLElement;
 
-    return { curtain, wordmark, progressFill };
+    return { curtain, title, progressFill };
   }
 
   #buildFullscreenMenu() {
