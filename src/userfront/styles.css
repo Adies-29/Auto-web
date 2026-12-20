@@ -1,0 +1,81 @@
+/* Adaptive rem grid — preserved exactly from specification */
+@media (max-width: 1920px) {
+  html.auto-mobile-active {
+    font-size: 0.833333vw;
+  }
+}
+
+@media (max-width: 1440px) {
+  html.auto-mobile-active {
+    font-size: 1.111111vw;
+  }
+}
+
+@media (max-width: 1024px) {
+  html.auto-mobile-active {
+    font-size: 1.5625vw;
+  }
+}
+
+@media (max-width: 640px) {
+  html.auto-mobile-active {
+    font-size: 4.444444vw;
+  }
+}
+
+/* Scroll lock applied by ScrollController when loader, menu, or modal is active */
+html.auto-mobile-active.is-scroll-locked {
+  position: relative;
+  overflow: hidden;
+  height: 100%;
+}
+
+body.auto-mobile-active {
+  --font-sans: "Onest", system-ui, sans-serif;
+  --foreground: #0a0a0a;
+  min-height: 100vh;
+  background: #ffffff;
+  color: #0a0a0a;
+  font-family: "Onest", system-ui, sans-serif;
+}
+
+.auto-mobile-active :focus-visible {
+  outline: 2px solid #5790e6;
+  outline-offset: 2px;
+}
+
+/* Clip-mask reveal primitives (cannot be expressed cleanly with utilities alone) */
+.clip-line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.14em;
+}
+
+.clip-word {
+  display: inline-block;
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  vertical-align: top;
+}
+
+.clip-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.loader-progress-fill {
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clip-inner {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .loader-progress-fill {
+    transition-duration: 0.01ms !important;
+  }
+}
