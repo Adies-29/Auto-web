@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom';
+﻿import { BrowserRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom';
 import LoginPage from './admin/pages/LoginPage';
 import OverviewPage from './admin/pages/OverviewPage';
 import AnalyticsPage from './admin/pages/AnalyticsPage';
@@ -13,11 +13,12 @@ import LandingPage from './pages/LandingPage';
 import { canManageVehicleCatalog, useCurrentAdmin } from './admin/services/authService';
 
 // false = proteksi aktif (wajib login); true = bypass saat development.
-const DISABLE_AUTH = true;
+const DISABLE_AUTH = false;
 
 function VehicleCatalogGuard() {
   const { data: currentAdmin } = useCurrentAdmin();
-  const allowed = canManageVehicleCatalog(
+  const allowed = canManageVehicleCatalog
+  log(
     currentAdmin ?? null,
     DISABLE_AUTH && import.meta.env.DEV,
   );

@@ -1,26 +1,23 @@
-import { LandingLayout } from "@/layouts/landingPage/LandingLayout";
-import { useAppVersions } from "@/hooks/useAppVersions";
-
-import FeaturesPage from "./FeaturesPage";
-import HeroPage from "./HeroPage";
-import HowToUsePage from "./HowToUsePage";
-import VersionPage from "./VersionPage";
-import BeliOBD from "./BeliOBD";
+import { useEffect } from 'react';
+import { AutoMobileApp } from '../userfront/app/AutoMobileApp';
+import '../userfront/styles.css';
 
 export default function LandingPage() {
-  const { data, isLoading } = useAppVersions();
+  useEffect(() => {
+    const app = new AutoMobileApp();
+    app.init();
+
+    return () => {
+      app.destroy();
+      document.querySelector<HTMLElement>('#app')?.replaceChildren();
+    };
+  }, []);
 
   return (
-    <LandingLayout>
-      <HeroPage downloadUrl={data?.latest.downloadUrl} />
-      <FeaturesPage />
-      <VersionPage
-        latest={data?.latest}
-        previous={data?.previous ?? []}
-        isLoading={isLoading}
-      />
-      <HowToUsePage />
-      <BeliOBD/>
-    </LandingLayout>
+    <main
+      id="app"
+      className="min-h-screen w-full overflow-x-clip bg-background text-foreground font-sans p-2 sm:p-3"
+      data-app="auto-mobile"
+    />
   );
 }
