@@ -14,6 +14,7 @@ export interface TrustSectionRefs {
   valueCard: HTMLElement;
   ghostWords: HTMLElement[];
   cardWrap: HTMLElement;
+  cardHover: HTMLElement;
   photo: HTMLImageElement;
   captionTitle: HTMLElement;
   captionDesc: HTMLElement;
@@ -55,7 +56,7 @@ const TRUST_SLIDES: readonly CapabilitySlide[] = [
   {
     id: 'trust-ai-assistant',
     ghostWords: ['Ask', 'Car', 'Your', 'Anything'],
-    image: '/assets/ai-chat.webp', 
+    image: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQZq5r9cu0YuS3wLn7An7Ju55tDuEe6xJHZACkxD7lQcw&s=10', 
     caption: 'AI Assistant',
     descriptor: 'Ask questions about warnings, codes, and maintenance in plain language',
     alt: 'AUTO Mobile AI chatbot answering a vehicle question',
@@ -203,6 +204,7 @@ export class TrustSection {
     let badge!: HTMLElement;
     let valueCard!: HTMLElement;
     let cardWrap!: HTMLElement;
+    let cardHover!: HTMLElement;
     let photo!: HTMLImageElement;
     let captionTitle!: HTMLElement;
     let captionDesc!: HTMLElement;
@@ -298,36 +300,43 @@ export class TrustSection {
               cardWrap = el as HTMLElement;
             }}
           >
-            <figure className="relative aspect-[3/4] rotate-[6deg] overflow-hidden rounded-card bg-brand shadow-[0_24px_60px_rgba(15,47,99,0.22)]">
-              <img
-                src={firstSlide.image}
-                alt={firstSlide.alt}
-                loading="lazy"
-                draggable="false"
-                className="h-full w-full select-none object-cover will-change-[opacity]"
+              <div
+                className="will-change-transform"
                 ref={(el) => {
-                  photo = el as HTMLImageElement;
+                  cardHover = el as HTMLElement;
                 }}
-              />
-              <figcaption className="absolute inset-x-3 bottom-3 rounded-xl bg-brand-deep/40 px-3 py-2 text-white backdrop-blur-md">
-                <p
-                  className="text-xs font-medium"
-                  ref={(el) => {
-                    captionTitle = el as HTMLElement;
-                  }}
-                >
-                  {firstSlide.caption}
-                </p>
-                <p
-                  className="mt-0.5 text-[0.65rem] text-white/85 leading-snug"
-                  ref={(el) => {
-                    captionDesc = el as HTMLElement;
-                  }}
-                >
-                  {firstSlide.descriptor}
-                </p>
-              </figcaption>
-            </figure>
+              >
+                <figure className="relative aspect-3/4 rotate-6 overflow-hidden rounded-card bg-brand shadow-[0_24px_60px_rgba(15,47,99,0.22)]">
+                  <img
+                    src={firstSlide.image}
+                    alt={firstSlide.alt}
+                    loading="lazy"
+                    draggable="false"
+                    className="h-full w-full select-none object-cover will-change-[opacity]"
+                    ref={(el) => {
+                      photo = el as HTMLImageElement;
+                    }}
+                  />
+                  <figcaption className="absolute inset-x-3 bottom-3 rounded-xl  px-3 py-2 text-white backdrop-blur-md">
+                    <p
+                      className="text-xs font-medium"
+                      ref={(el) => {
+                        captionTitle = el as HTMLElement;
+                      }}
+                    >
+                      {firstSlide.caption}
+                    </p>
+                    <p
+                      className="mt-0.5 text-[0.65rem] text-white/85 leading-snug"
+                      ref={(el) => {
+                        captionDesc = el as HTMLElement;
+                      }}
+                    >
+                      {firstSlide.descriptor}
+                    </p>
+                  </figcaption>
+                </figure>
+              </div>
           </div>
         </div>
 
@@ -357,6 +366,7 @@ export class TrustSection {
       valueCard,
       ghostWords,
       cardWrap,
+      cardHover,
       photo,
       captionTitle,
       captionDesc,

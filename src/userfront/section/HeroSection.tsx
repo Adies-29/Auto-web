@@ -2,8 +2,7 @@
 /** @jsx h */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { VehicleDataService } from '../services/VehicleDataService.ts';
-import type { HeroFeatureSlide, NavLinkItem } from '../types/index.ts';
-import { GOOGLE_PLAY_URL } from '../config/storeLinks.ts';
+import type { HeroFeatureSlide } from '../types/index.ts';
 import { createClipWords, createStackedClipLines } from '../ui/clip.tsx';
 import { createBrandLogo } from '../ui/icons.tsx';
 import { h } from '../ui/jsx.tsx';
@@ -11,6 +10,7 @@ import { createCarouselDots } from '../ui/sharedComponents.tsx';
 
 export interface HeroSectionRefs {
   section: HTMLElement;
+  title: HTMLElement;
   parallaxLayer: HTMLElement;
   titleWords: HTMLElement[];
   taglineLines: HTMLElement[];
@@ -24,14 +24,11 @@ export interface HeroSectionRefs {
 }
 
 const BRAND_NAME = 'AUTO Mobile';
-const PRIMARY_CTA_LABEL = 'Download Now';
 
-const HEADER_NAV_LINKS: readonly NavLinkItem[] = [
-  { label: 'Diagnostics & Insights', href: '#diagnostics' },
-  { label: 'Maintenance & History', href: '#maintenance' },
-];
 
-const HERO_TITLE = 'Know Your Car';
+
+
+export const HERO_TITLE = 'Know Your Car';
 const HERO_TAGLINE_LINES: readonly [string, string] = [
   'Diagnose Smarter,',
   'Maintain Better.',
@@ -89,6 +86,7 @@ export class HeroSection {
     );
 
     let parallaxLayerEl!: HTMLElement;
+    let titleEl!: HTMLElement;
     let sliderWrapEl!: HTMLElement;
     let statusCardEl!: HTMLElement;
     const slideCards: HTMLElement[] = [];
@@ -118,46 +116,26 @@ export class HeroSection {
           <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(15,47,99,0.65),rgba(15,47,99,0.35),rgba(15,47,99,0.75))]" />
         </div>
 
-        <header className="relative z-20 flex flex-row items-center px-6 pt-6 sm:px-10 sm:pt-8 text-xs text-white">
-          <nav className="hidden lg:flex flex-1 items-center gap-8" aria-label="Primary">
-            {HEADER_NAV_LINKS.map((item) => (
-              <a
-                href={item.href}
-                className="text-white/90 hover:text-white transition-colors whitespace-nowrap"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="flex flex-1 items-center justify-start lg:justify-center">
+        <header className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-6 pt-6 sm:px-10 sm:pt-8 text-xs text-white">
+          <div aria-hidden="true" />
             <a
               href="#hero"
+              data-hero-brand=""
               className="inline-flex items-center gap-2 text-base font-medium uppercase tracking-[0.2em] text-white whitespace-nowrap"
             >
               {createBrandLogo('size-10')}
               <span>{BRAND_NAME}</span>
             </a>
-          </div>
-
-          <div className="flex flex-1 items-center justify-end gap-4 lg:gap-5">
-            <a
-              href={GOOGLE_PLAY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-download-link=""
-              className="hidden sm:inline-block uppercase tracking-wide text-white/95 hover:text-white hover:underline underline-offset-4 whitespace-nowrap"
-            >
-              {PRIMARY_CTA_LABEL}
-            </a>
-            
-          </div>
+          <div className="flex items-center justify-end gap-4 lg:gap-5" />
         </header>
 
         <div className="relative z-10 px-6 sm:px-10 pt-10 sm:pt-12">
           <h1
             id="hero-title"
             className="text-[11.1vw] font-medium uppercase leading-[0.85] tracking-[-0.02em] whitespace-nowrap select-none"
+            ref={(el) => {
+              titleEl = el as HTMLElement;
+            }}
           >
             {title.node}
           </h1>
@@ -225,12 +203,6 @@ export class HeroSection {
                   <p className="text-[1.875rem] font-medium leading-none tracking-[-0.02em]">
                     {demoStatus.badge}
                   </p>
-                  <span
-                    title={demoStatus.disclaimer}
-                    className="rounded-pill border border-white/25 bg-white/10 px-2 py-0.5 text-[0.6rem] font-medium uppercase tracking-wider text-white/90"
-                  >
-                    Demo
-                  </span>
                 </div>
                 <div className="flex items-center -space-x-1.5" aria-hidden="true">
                   <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-brand-light" />
@@ -256,6 +228,7 @@ export class HeroSection {
 
     return {
       section,
+      title: titleEl,
       parallaxLayer: parallaxLayerEl,
       titleWords: title.inners,
       taglineLines: tagline.inners,

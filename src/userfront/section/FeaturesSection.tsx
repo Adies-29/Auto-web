@@ -51,6 +51,20 @@ const FEATURE_ROWS: readonly FeatureRowItem[] = [
 },
 ];
 
+let openItem: HTMLElement | null = null;
+
+const setOpen = (li: HTMLElement, open: boolean): void => {
+  li.classList.toggle('is-open', open);
+  li.querySelector('button')?.setAttribute('aria-expanded', String(open));
+  if (open) openItem = li;
+  else if (openItem === li) openItem = null;
+};
+
+// Klik/tap di luar semua card = tutup (berguna untuk layar sentuh)
+document.addEventListener('pointerdown', (e) => {
+  if (openItem && !openItem.contains(e.target as Node)) setOpen(openItem, false);
+});
+
 const FEATURE_SCREENS: Record<string, readonly string[]> = {
   '01': ['/assets/app/diagnostics-1.webp', '/assets/app/diagnostics-2.webp', '/assets/app/diagnostics-3.webp'],
   '02': ['/assets/app/live-1.webp', '/assets/app/live-2.webp', '/assets/app/live-3.webp'],
@@ -103,12 +117,9 @@ export class FeaturesSection {
           {titleNode}
         </h2>
 
-        <ul className="mt-14">
+        <ul className="-mx-4 mt-14 sm:-mx-6">
           {FEATURE_ROWS.map((row, index) => {
-            const borderClass =
-              index === FEATURE_ROWS.length - 1
-                ? 'border-t border-b border-hairline'
-                : 'border-t border-hairline';
+            const isLast = index === FEATURE_ROWS.length - 1;
             const screens = FEATURE_SCREENS[row.index] ?? [];
 
             let linkEl!: HTMLElement;
@@ -117,11 +128,21 @@ export class FeaturesSection {
 
             const item = (
               <li
-                className={`group transition-colors hover:bg-background/60 focus-within:bg-background ${borderClass}`}
+                className={[
+                  'group relative rounded-[1.75rem] px-4 sm:px-6',
+                  'transition-colors duration-300',
+                  '[&.is-open]:bg-background',
+                  'before:absolute before:inset-x-4 before:top-0 before:h-px before:bg-hairline before:transition-opacity before:duration-300 sm:before:inset-x-6',
+                  '[&.is-open]:before:opacity-0',
+                  isLast
+                    ? 'after:absolute after:inset-x-4 after:bottom-0 after:h-px after:bg-hairline after:transition-opacity after:duration-300 sm:after:inset-x-6 [&.is-open]:after:opacity-0'
+                    : '',
+                ].join(' ')}
               >
-                <a
-                  href={row.href}
-                  className="block focus-visible:outline-none"
+                <button
+                  type="button"
+                  aria-expanded="false"
+                  className="block w-full cursor-pointer text-left focus-visible:outline-none"
                   ref={(el) => {
                     linkEl = el as HTMLElement;
                   }}
@@ -145,7 +166,7 @@ export class FeaturesSection {
 
                     <span
                       aria-hidden="true"
-                      className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-hairline text-ink transition-all duration-300 group-hover:rotate-45 group-hover:bg-ink group-hover:text-white group-focus-within:rotate-45 group-focus-within:bg-ink group-focus-within:text-white"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-hairline text-ink transition-all duration-300 group-[.is-open]:rotate-45 group-[.is-open]:bg-ink group-[.is-open]:text-white"
                     >
                       <span
                         className="inline-flex items-center justify-center will-change-transform"
@@ -157,15 +178,15 @@ export class FeaturesSection {
                       </span>
                     </span>
                   </div>
-                </a>
+                </button>
 
                 {/* Accordion: tampilan HP (hanya layar md ke atas) */}
                 <div
                   aria-hidden="true"
-                  className="hidden grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-hover:grid-rows-[1fr] group-focus-within:grid-rows-[1fr] motion-reduce:transition-none md:grid"
+                  className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-[.is-open]:grid-rows-[1fr] motion-reduce:transition-none"
                 >
                   <div className="min-h-0 overflow-hidden">
-                    <div className="flex items-end gap-4 pb-8 pl-16 opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-within:opacity-100 motion-reduce:transition-none">
+                    <div className="flex items-end gap-4 overflow-x-auto pb-8 pr-4 opacity-0 transition-opacity duration-500 group-[.is-open]:opacity-100 motion-reduce:transition-none md:pl-16">
                       {screens.map((src, i) =>
                         renderPhone(src, `${row.title} screenshot ${i + 1}`),
                       )}
@@ -173,7 +194,24 @@ export class FeaturesSection {
                   </div>
                 </div>
               </li>
-            );
+            ) as HTMLElement;
+
+            linkEl.addEventListener('click', (e: MouseEvent) => {
+              e.preventDefault(); // klik = buka/tutup, bukan pindah ke anchor
+              const willOpen = !item.classList.contains('is-open');
+              if (willOpen && openItem && openItem !== item) setOpen(openItem, false);
+              setOpen(item, willOpen);
+            });
+
+            // Kursor (mouse) keluar dari card = tutup otomatis
+            item.addEventListener('pointerleave', (e: PointerEvent) => {
+              if (e.pointerType === 'mouse') setOpen(item, false);
+            });
+
+            // Esc menutup saat fokus ada di dalam card
+            item.addEventListener('keydown', (e: KeyboardEvent) => {
+              if (e.key === 'Escape') setOpen(item, false);
+            });
 
             rows.push({ link: linkEl, inner: innerEl, arrow: arrowEl });
             return item;

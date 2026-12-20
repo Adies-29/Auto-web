@@ -73,7 +73,7 @@ export class AutoMobileApp implements Destroyable {
     this.#choreographer.init();
     this.onReady(() => this.#choreographer?.playHeroEntrance());
 
-    this.#wireShellControllers();
+    this.#wireShellControllers(sections.hero.title);
   }
 
   public onReady(listener: () => void): void {
@@ -148,7 +148,7 @@ export class AutoMobileApp implements Destroyable {
     };
   }
 
-  #wireShellControllers(): void {
+  #wireShellControllers(heroTitle: HTMLElement): void {
     const menuRoot = document.querySelector<HTMLElement>('[data-menu-root]');
     const menuBackdrop =
       menuRoot?.querySelector<HTMLElement>('[data-menu-backdrop]') ?? null;
@@ -189,27 +189,31 @@ export class AutoMobileApp implements Destroyable {
 
     const loaderCurtain =
       document.querySelector<HTMLElement>('[data-loader-curtain]');
-    const loaderWordmark =
-      loaderCurtain?.querySelector<HTMLElement>('[data-loader-wordmark]') ??
+    const loaderTitle =
+      loaderCurtain?.querySelector<HTMLElement>('[data-loader-title]') ??
       null;
     const loaderFill =
       loaderCurtain?.querySelector<HTMLElement>('[data-loader-progress]') ??
       null;
 
-    if (loaderCurtain && loaderWordmark && loaderFill) {
+    if (loaderCurtain && loaderTitle && loaderFill) {
       this.#loader = new LoaderController({
         elements: {
           curtain: loaderCurtain,
-          wordmark: loaderWordmark,
+          title: loaderTitle,
           progressFill: loaderFill,
+          heroTitle,
         },
         animation: this.#animation,
         scroll: this.#scroll,
         onReady: () => this.markReady(),
+        onTitleArrived: () =>
+          this.#choreographer?.finishHeroTitleEntrance(),
       });
       this.#loader.start();
     } else {
       this.markReady();
+      this.#choreographer?.finishHeroTitleEntrance();
     }
   }
 }

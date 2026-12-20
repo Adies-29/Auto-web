@@ -13,11 +13,6 @@ export interface VehicleCareSectionRefs {
   cards: Array<{ figure: HTMLElement; image: HTMLElement }>;
 }
 
-const CARE_HIGHLIGHTS: readonly string[] = [
-  'Plain-language explanations of trouble codes',
-  'Service reminders based on your vehicle history',
-  'One timeline for repairs, parts, and inspections',
-];
 
 const CARE_CARDS: readonly VehicleCareCardItem[] = [
   {
@@ -100,9 +95,7 @@ export class VehicleCareSection {
           <div className="flex items-end gap-5">
             {CARE_CARDS.map((item) => {
               const marginClass = item.offsetBottom ? 'mb-8' : '';
-              const tintClass =
-                item.tone === 'blue' ? 'bg-accent-teal/55' : 'bg-brand-deep/40';
-
+    
               let figureEl!: HTMLElement;
               let imgEl!: HTMLElement;
 
@@ -123,7 +116,7 @@ export class VehicleCareSection {
                     }}
                   />
                   <figcaption
-                    className={`absolute inset-x-3 bottom-3 rounded-xl px-4 py-3 text-white backdrop-blur-md ${tintClass}`}
+                    className={`absolute inset-x-3 bottom-3 rounded-xl px-4 py-3 text-white backdrop-blur-md `}
                   >
                     <p className="text-sm font-medium leading-snug">
                       {item.title}
