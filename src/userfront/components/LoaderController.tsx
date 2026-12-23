@@ -14,6 +14,7 @@ export interface LoaderControllerOptions {
   elements: LoaderElements;
   animation: AnimationController;
   scroll: ScrollController;
+  heroMediaReady: Promise<void>;
   onReady: () => void;
   onTitleArrived: () => void;
 }
@@ -22,14 +23,15 @@ const SCROLL_LOCK_KEY = 'loader';
 const TITLE_SPRING = { tension: 200, friction: 22 } as const;
 
 /**
- * Manages the initial deep-navy curtain loader:
- * MIN_VISIBLE_MS = 1400ms, MAX_VISIBLE_MS = 2600ms, EXIT_MS = 850ms.
- * Respects prefers-reduced-motion by shortening visibility and exiting immediately.
+ * Keeps the intro curtain up until hero media is ready and the minimum display
+ * time has elapsed. The maximum timer only protects the minimum-time gate when
+ * the window load event never fires.
  */
 export class LoaderController implements Destroyable {
   readonly #elements: LoaderElements;
   readonly #animation: AnimationController;
   readonly #scroll: ScrollController;
+  readonly #heroMediaReady: Promise<void>;
   readonly #onReady: () => void;
   readonly #onTitleArrived: () => void;
 
@@ -37,6 +39,9 @@ export class LoaderController implements Destroyable {
   #maxTimerId: number | null = null;
   #exitTimerId: number | null = null;
   #hasStartedExit: boolean = false;
+  #mediaReady: boolean = false;
+  #minimumElapsed: boolean = false;
+  #destroyed: boolean = false;
   #onLoadBound: (() => void) | null = null;
   #titleFlight: Animation | null = null;
 
@@ -44,12 +49,17 @@ export class LoaderController implements Destroyable {
     this.#elements = options.elements;
     this.#animation = options.animation;
     this.#scroll = options.scroll;
+    this.#heroMediaReady = options.heroMediaReady;
     this.#onReady = options.onReady;
     this.#onTitleArrived = options.onTitleArrived;
   }
 
   public start(): void {
     this.#scroll.lock(SCROLL_LOCK_KEY);
+    void this.#heroMediaReady.then(() => {
+      this.#mediaReady = true;
+      this.#tryBeginExit();
+    });
 
     const reduced = this.#animation.prefersReducedMotion;
     const minVisibleMs = reduced
@@ -77,9 +87,11 @@ export class LoaderController implements Destroyable {
     }
 
     const scheduleMinCountdown = () => {
-      if (this.#minTimerId !== null) return;
+      if (this.#minTimerId !== null || this.#minimumElapsed) return;
       this.#minTimerId = window.setTimeout(() => {
-        this.#beginExit();
+        this.#minTimerId = null;
+        this.#minimumElapsed = true;
+        this.#tryBeginExit();
       }, minVisibleMs);
     };
 
@@ -91,11 +103,18 @@ export class LoaderController implements Destroyable {
     }
 
     this.#maxTimerId = window.setTimeout(() => {
-      this.#beginExit();
+      this.#maxTimerId = null;
+      if (this.#minTimerId !== null) {
+        window.clearTimeout(this.#minTimerId);
+        this.#minTimerId = null;
+      }
+      this.#minimumElapsed = true;
+      this.#tryBeginExit();
     }, DESIGN_CONSTANTS.loader.maxVisibleMs);
   }
 
   public destroy(): void {
+    this.#destroyed = true;
     if (this.#onLoadBound) {
       window.removeEventListener('load', this.#onLoadBound);
       this.#onLoadBound = null;
@@ -117,6 +136,18 @@ export class LoaderController implements Destroyable {
     this.#animation.animator.cancel(this.#elements.title);
     this.#elements.title.remove();
     this.#scroll.unlock(SCROLL_LOCK_KEY);
+  }
+
+  #tryBeginExit(): void {
+    if (
+      this.#destroyed ||
+      this.#hasStartedExit ||
+      !this.#minimumElapsed ||
+      !this.#mediaReady
+    ) {
+      return;
+    }
+    this.#beginExit();
   }
 
   #beginExit(): void {

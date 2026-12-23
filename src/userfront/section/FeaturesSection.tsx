@@ -65,29 +65,48 @@ document.addEventListener('pointerdown', (e) => {
   if (openItem && !openItem.contains(e.target as Node)) setOpen(openItem, false);
 });
 
-const FEATURE_SCREENS: Record<string, readonly string[]> = {
-  '01': ['/assets/app/diagnostics-1.webp', '/assets/app/diagnostics-2.webp', '/assets/app/diagnostics-3.webp'],
-  '02': ['/assets/app/live-1.webp', '/assets/app/live-2.webp', '/assets/app/live-3.webp'],
-  '03': ['/assets/app/maintenance-1.webp', '/assets/app/maintenance-2.webp', '/assets/app/maintenance-3.webp'],
-  '04': ['/assets/app/history-1.webp', '/assets/app/history-2.webp', '/assets/app/history-3.webp'],
-  '05': ['/assets/app/ai-1.webp', '/assets/app/ai-2.webp', '/assets/app/ai-3.webp'],
+interface FeatureScreen {
+  image: string;
+  alt: string;
+}
+
+const FEATURE_SCREENS: Record<string, readonly FeatureScreen[]> = {
+  '01': [
+    { image: '/assets/2.webp', alt: 'Illustrative OBD-II diagnostics feature image' },
+    { image: '/assets/1.webp', alt: 'Illustrative vehicle overview feature image' },
+    { image: '/assets/5.webp', alt: 'Illustrative vehicle maintenance feature image' },
+  ],
+  '02': [
+    { image: '/assets/3.webp', alt: 'Illustrative vehicle monitoring feature image' },
+    { image: '/assets/1.webp', alt: 'Illustrative vehicle overview feature image' },
+    { image: '/assets/4.webp', alt: 'Illustrative vehicle maintenance feature image' },
+  ],
+  '03': [
+    { image: '/assets/5.webp', alt: 'Illustrative vehicle maintenance feature image' },
+    { image: '/assets/4.webp', alt: 'Illustrative vehicle inspection feature image' },
+    { image: '/assets/1.webp', alt: 'Illustrative vehicle overview feature image' },
+  ],
+  '04': [
+    { image: '/assets/1.webp', alt: 'Illustrative vehicle overview feature image' },
+    { image: '/assets/4.webp', alt: 'Illustrative vehicle inspection feature image' },
+    { image: '/assets/2.webp', alt: 'Illustrative OBD-II diagnostics feature image' },
+  ],
+  '05': [
+    { image: '/assets/3.webp', alt: 'Illustrative vehicle monitoring feature image' },
+    { image: '/assets/2.webp', alt: 'Illustrative OBD-II diagnostics feature image' },
+    { image: '/assets/5.webp', alt: 'Illustrative vehicle maintenance feature image' },
+  ],
 };
 
-function renderPhone(src: string, alt: string): HTMLElement {
+function renderPhone(screen: FeatureScreen): HTMLElement {
   return (
     <div className="aspect-[9/19] w-28 shrink-0 overflow-hidden rounded-[1.6rem] border-[5px] border-ink bg-ink shadow-xl sm:w-36">
-      {src ? (
-        <img
-          src={src}
-          alt={alt}
-          loading="lazy"
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        <div className="flex h-full w-full items-center justify-center bg-surface px-2 text-center text-[0.6rem] uppercase tracking-wider text-ink-soft">
-          App screenshot
-        </div>
-      )}
+      <img
+        src={screen.image}
+        alt={screen.alt}
+        loading="lazy"
+        className="h-full w-full object-cover"
+      />
     </div>
   ) as HTMLElement;
 }
@@ -112,7 +131,7 @@ export class FeaturesSection {
 
         <h2
           id="features-title"
-          className="mt-4 text-5xl font-medium leading-[0.95] tracking-[-0.02em] text-ink"
+          className="mt-4 text-[min(2.25rem,8vw)] sm:text-[min(3rem,6vw)] lg:text-5xl font-medium leading-[0.95] tracking-[-0.02em] text-ink"
         >
           {titleNode}
         </h2>
@@ -148,12 +167,12 @@ export class FeaturesSection {
                   }}
                 >
                   <div
-                    className="flex items-center gap-6 py-7 will-change-transform"
+                    className="flex items-center gap-3 py-5 will-change-transform sm:gap-6 sm:py-7"
                     ref={(el) => {
                       innerEl = el as HTMLElement;
                     }}
                   >
-                    <span className="w-10 shrink-0 text-sm font-medium text-ink-soft">
+                    <span className="w-8 shrink-0 text-sm font-medium text-ink-soft sm:w-10">
                       {row.index}
                     </span>
 
@@ -166,7 +185,7 @@ export class FeaturesSection {
 
                     <span
                       aria-hidden="true"
-                      className="flex size-11 shrink-0 items-center justify-center rounded-pill border border-hairline text-ink transition-all duration-300 group-[.is-open]:rotate-45 group-[.is-open]:bg-ink group-[.is-open]:text-white"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-pill border border-hairline text-ink transition-all duration-300 group-[.is-open]:rotate-45 group-[.is-open]:bg-ink group-[.is-open]:text-white sm:size-11"
                     >
                       <span
                         className="inline-flex items-center justify-center will-change-transform"
@@ -186,10 +205,11 @@ export class FeaturesSection {
                   className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-[.is-open]:grid-rows-[1fr] motion-reduce:transition-none"
                 >
                   <div className="min-h-0 overflow-hidden">
+                    <p className="mb-4 text-[0.65rem] font-medium uppercase tracking-wide text-ink-soft">
+                      Illustrative feature previews
+                    </p>
                     <div className="flex items-end gap-4 overflow-x-auto pb-8 pr-4 opacity-0 transition-opacity duration-500 group-[.is-open]:opacity-100 motion-reduce:transition-none md:pl-16">
-                      {screens.map((src, i) =>
-                        renderPhone(src, `${row.title} screenshot ${i + 1}`),
-                      )}
+                      {screens.map((screen) => renderPhone(screen))}
                     </div>
                   </div>
                 </div>

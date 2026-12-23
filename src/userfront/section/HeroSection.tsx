@@ -23,6 +23,8 @@ export interface HeroSectionRefs {
   dotIdleClasses: readonly string[];
   statusCard: HTMLElement;
   slideCount: number;
+  backgroundMediaReady: Promise<void>;
+  destroyBackgroundMedia: () => void;
 }
 
 const BRAND_NAME = 'AUTO Mobile';
@@ -42,6 +44,7 @@ const HERO_BACKGROUND_VIDEO =
 const USE_HERO_BACKGROUND_VIDEO = true;
 const HERO_BACKGROUND_VIDEO_START_SECONDS = 1;
 const HERO_BACKGROUND_VIDEO_END_SECONDS = 10;
+const HERO_VIDEO_START_TIMEOUT_MS = 10000;
 const HERO_BACKGROUND_ALT =
   'Modern car photographed in a deep-navy editorial setting';
 
@@ -96,7 +99,15 @@ export class HeroSection {
     let titleEl!: HTMLElement;
     let sliderWrapEl!: HTMLElement;
     let backgroundVideoEl!: HTMLVideoElement;
+    let fallbackBackgroundImageEl!: HTMLImageElement;
+    let resolveBackgroundMediaReady!: () => void;
+    let destroyBackgroundMedia = (): void => {};
+    const backgroundMediaReady = new Promise<void>((resolve) => {
+      resolveBackgroundMediaReady = resolve;
+    });
     const slideCards: HTMLElement[] = [];
+
+    if (!USE_HERO_BACKGROUND_VIDEO) resolveBackgroundMediaReady();
 
     const slideCardContent = (
       <div className="relative h-full w-full">
@@ -192,39 +203,183 @@ export class HeroSection {
             }}
           >
             {USE_HERO_BACKGROUND_VIDEO ? (
-              <video
-                className="h-full w-full origin-bottom  object-cover"
-                src={HERO_BACKGROUND_VIDEO}
-                poster={HERO_BACKGROUND_IMAGE}
-                aria-label={HERO_BACKGROUND_ALT}
-                autoplay
-                muted
-                playsinline
-                preload="auto"
-                ref={(el) => {
-                  backgroundVideoEl = el as HTMLVideoElement;
-                  backgroundVideoEl.defaultMuted = true;
-                  backgroundVideoEl.muted = true;
-                  backgroundVideoEl.playsInline = true;
-                  backgroundVideoEl.addEventListener('loadedmetadata', () => {
-                    backgroundVideoEl.currentTime = HERO_BACKGROUND_VIDEO_START_SECONDS;
-                    void backgroundVideoEl.play().catch(() => undefined);
-                  }, { once: true });
-                  backgroundVideoEl.addEventListener('timeupdate', () => {
-                    if (backgroundVideoEl.currentTime >= HERO_BACKGROUND_VIDEO_END_SECONDS) {
-                      backgroundVideoEl.currentTime = HERO_BACKGROUND_VIDEO_START_SECONDS;
-                      void backgroundVideoEl.play().catch(() => undefined);
+              <div className="absolute inset-0">
+                <img
+                  className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300"
+                  src={HERO_BACKGROUND_IMAGE}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  ref={(el) => {
+                    fallbackBackgroundImageEl = el as HTMLImageElement;
+                  }}
+                />
+                <video
+                  className="absolute inset-0 h-full w-full origin-bottom object-cover opacity-0 transition-opacity duration-300"
+                  src={HERO_BACKGROUND_VIDEO}
+                  aria-label={HERO_BACKGROUND_ALT}
+                  muted
+                  playsinline
+                  preload="auto"
+                  ref={(el) => {
+                    backgroundVideoEl = el as HTMLVideoElement;
+                    backgroundVideoEl.defaultMuted = true;
+                    backgroundVideoEl.muted = true;
+                    backgroundVideoEl.playsInline = true;
+
+                    let mediaReadyResolved = false;
+                    let videoFailed = false;
+                    let playbackRequested = false;
+                    let startTimeoutId: number | null = window.setTimeout(
+                      showImageFallback,
+                      HERO_VIDEO_START_TIMEOUT_MS,
+                    );
+
+                    const resolveMediaReady = (): void => {
+                      if (mediaReadyResolved) return;
+                      mediaReadyResolved = true;
+                      resolveBackgroundMediaReady();
+                    };
+
+                    const clearStartTimeout = (): void => {
+                      if (startTimeoutId === null) return;
+                      window.clearTimeout(startTimeoutId);
+                      startTimeoutId = null;
+                    };
+
+                    const revealFallbackImage = (): void => {
+                      fallbackBackgroundImageEl.style.opacity = '1';
+                      resolveMediaReady();
+                    };
+
+                    function showImageFallback(): void {
+                      if (videoFailed) return;
+                      videoFailed = true;
+                      clearStartTimeout();
+                      backgroundVideoEl.pause();
+                      backgroundVideoEl.style.opacity = '0';
+
+                      if (fallbackBackgroundImageEl.complete) {
+                        revealFallbackImage();
+                        return;
+                      }
+
+                      fallbackBackgroundImageEl.addEventListener(
+                        'load',
+                        revealFallbackImage,
+                        { once: true },
+                      );
+                      fallbackBackgroundImageEl.addEventListener(
+                        'error',
+                        revealFallbackImage,
+                        { once: true },
+                      );
                     }
-                  });
-                  backgroundVideoEl.addEventListener('canplay', () => {
-                    if (backgroundVideoEl.currentTime < HERO_BACKGROUND_VIDEO_START_SECONDS) {
-                      backgroundVideoEl.currentTime = HERO_BACKGROUND_VIDEO_START_SECONDS;
-                    }
-                    void backgroundVideoEl.play().catch(() => undefined);
-                  }, { once: true });
-                  void backgroundVideoEl.play().catch(() => undefined);
-                }}
-              />
+
+                    const handlePlaying = (): void => {
+                      if (videoFailed) {
+                        backgroundVideoEl.pause();
+                        return;
+                      }
+                      clearStartTimeout();
+                      fallbackBackgroundImageEl.style.opacity = '0';
+                      backgroundVideoEl.style.opacity = '1';
+                      resolveMediaReady();
+                    };
+
+                    const requestPlayback = (): void => {
+                      if (playbackRequested || videoFailed) return;
+                      playbackRequested = true;
+                      void backgroundVideoEl.play().catch((error: unknown) => {
+                        if (
+                          error instanceof DOMException &&
+                          error.name === 'AbortError'
+                        ) {
+                          playbackRequested = false;
+                          return;
+                        }
+                        showImageFallback();
+                      });
+                    };
+
+                    const handleLoadedMetadata = (): void => {
+                      if (
+                        Number.isFinite(backgroundVideoEl.duration) &&
+                        backgroundVideoEl.duration >
+                          HERO_BACKGROUND_VIDEO_START_SECONDS
+                      ) {
+                        backgroundVideoEl.currentTime =
+                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                      }
+                    };
+
+                    const handleTimeUpdate = (): void => {
+                      if (
+                        backgroundVideoEl.currentTime >=
+                        HERO_BACKGROUND_VIDEO_END_SECONDS
+                      ) {
+                        backgroundVideoEl.currentTime =
+                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                      }
+                    };
+
+                    backgroundVideoEl.addEventListener(
+                      'loadedmetadata',
+                      handleLoadedMetadata,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'canplay',
+                      requestPlayback,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'playing',
+                      handlePlaying,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'error',
+                      showImageFallback,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'timeupdate',
+                      handleTimeUpdate,
+                    );
+
+                    destroyBackgroundMedia = (): void => {
+                      clearStartTimeout();
+                      backgroundVideoEl.pause();
+                      backgroundVideoEl.removeEventListener(
+                        'loadedmetadata',
+                        handleLoadedMetadata,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'canplay',
+                        requestPlayback,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'playing',
+                        handlePlaying,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'error',
+                        showImageFallback,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'timeupdate',
+                        handleTimeUpdate,
+                      );
+                      fallbackBackgroundImageEl.removeEventListener(
+                        'load',
+                        revealFallbackImage,
+                      );
+                      fallbackBackgroundImageEl.removeEventListener(
+                        'error',
+                        revealFallbackImage,
+                      );
+                      resolveMediaReady();
+                    };
+                  }}
+                />
+              </div>
             ) : (
               <img
                 className="h-full w-full object-cover"
@@ -247,13 +402,26 @@ export class HeroSection {
               {createBrandLogo('size-10')}
               <span>{BRAND_NAME}</span>
             </a>
-          <div className="flex items-center justify-end gap-4 lg:gap-5" />
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+              data-menu-open=""
+              className="flex size-10 items-center justify-center rounded-pill bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-brand-light"
+            >
+              <span className="flex flex-col gap-[5px]" aria-hidden="true">
+                <span className="h-px w-4 bg-white" />
+                <span className="h-px w-4 bg-white" />
+              </span>
+            </button>
+          </div>
         </header>
 
         <div className="relative z-10 px-6 sm:px-10 pt-10 sm:pt-12">
           <h1
             id="hero-title"
-            className="text-[11.1vw] font-medium uppercase leading-[0.85] tracking-[-0.02em] whitespace-nowrap select-none"
+            className="text-[9vw] min-[640px]:text-[8.6vw] md:text-[10.2vw] lg:text-[11.1vw] lg:text-center font-medium uppercase leading-[0.85] tracking-[-0.02em] whitespace-nowrap select-none"
             ref={(el) => {
               titleEl = el as HTMLElement;
             }}
@@ -263,7 +431,7 @@ export class HeroSection {
         </div>
 
         <div className="relative z-10 mt-auto flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 px-6 pb-8 sm:px-10 sm:pb-10">
-          <p className="text-[2.4rem] font-medium uppercase leading-[0.95] tracking-[-0.02em] text-white/85">
+          <p className="text-[clamp(1.25rem,7vw,38.4px)] font-medium uppercase leading-[0.95] tracking-[-0.02em] text-white/85 md:text-[clamp(1.25rem,4.1vw,2.4rem)]">
             {tagline.node}
           </p>
 
@@ -297,6 +465,8 @@ export class HeroSection {
       dotIdleClasses: dots.idleClasses,
       statusCard: heroStatusCard,
       slideCount: HERO_SLIDES.length,
+      backgroundMediaReady,
+      destroyBackgroundMedia,
     };
   }
 }

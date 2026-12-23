@@ -73,7 +73,7 @@ export class AutoMobileApp implements Destroyable {
     this.#choreographer.init();
     this.onReady(() => this.#choreographer?.playHeroEntrance());
 
-    this.#wireShellControllers(sections.hero.title);
+    this.#wireShellControllers(sections.hero);
   }
 
   public onReady(listener: () => void): void {
@@ -120,6 +120,7 @@ export class AutoMobileApp implements Destroyable {
     mainRoot.replaceChildren();
 
     const hero = new HeroSection(this.#vehicleData).render();
+    this.#cleanupCallbacks.push(hero.destroyBackgroundMedia);
     const trust = new TrustSection().render();
     const features = new FeaturesSection().render();
     const vehicleCare = new VehicleCareSection().render();
@@ -148,7 +149,7 @@ export class AutoMobileApp implements Destroyable {
     };
   }
 
-  #wireShellControllers(heroTitle: HTMLElement): void {
+  #wireShellControllers(hero: LandingSectionsRefs['hero']): void {
     const menuRoot = document.querySelector<HTMLElement>('[data-menu-root]');
     const menuBackdrop =
       menuRoot?.querySelector<HTMLElement>('[data-menu-backdrop]') ?? null;
@@ -202,10 +203,11 @@ export class AutoMobileApp implements Destroyable {
           curtain: loaderCurtain,
           title: loaderTitle,
           progressFill: loaderFill,
-          heroTitle,
+          heroTitle: hero.title,
         },
         animation: this.#animation,
         scroll: this.#scroll,
+        heroMediaReady: hero.backgroundMediaReady,
         onReady: () => this.markReady(),
         onTitleArrived: () =>
           this.#choreographer?.finishHeroTitleEntrance(),
