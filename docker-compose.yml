@@ -1,7 +1,7 @@
 services:
   frontend:
     build:
-      context: ./frontend
+      context: .
       args:
         VITE_API_URL: https://api-vps.tigaberlianofficial.web.id/api/v1
     ports:

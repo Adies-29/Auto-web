@@ -81,7 +81,7 @@ export class CapabilitiesBandSection {
     const videos: Array<HTMLVideoElement | null> = [];
 
     // Lapisan background per fitur
-    CAPABILITY_MARKERS.forEach((marker, i) => {
+    CAPABILITY_MARKERS.forEach((marker) => {
       const media = CAPABILITY_MEDIA[marker.id];
       let videoEl: HTMLVideoElement | null = null;
 

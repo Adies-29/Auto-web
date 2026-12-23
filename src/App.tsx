@@ -17,8 +17,7 @@ const DISABLE_AUTH = false;
 
 function VehicleCatalogGuard() {
   const { data: currentAdmin } = useCurrentAdmin();
-  const allowed = canManageVehicleCatalog
-  log(
+  const allowed = canManageVehicleCatalog(
     currentAdmin ?? null,
     DISABLE_AUTH && import.meta.env.DEV,
   );
