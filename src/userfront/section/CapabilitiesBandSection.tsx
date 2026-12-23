@@ -69,7 +69,7 @@ export class CapabilitiesBandSection {
     const title = (
       <h2
         id="data-title"
-        className="mt-4 text-5xl font-medium leading-[0.95] tracking-[-0.02em]"
+        className="mt-4 text-[min(2.25rem,8.5vw)] sm:text-[min(3rem,6vw)] lg:text-5xl font-medium leading-[0.95] tracking-[-0.02em]"
       />
     ) as HTMLElement;
     const { inners: titleLines } = appendStackedClipLines(
@@ -150,7 +150,7 @@ export class CapabilitiesBandSection {
           className="cursor-pointer border-t border-white/20 pt-5 outline-none transition-colors duration-300 will-change-transform hover:border-white focus-visible:border-white"
         >
           <dt className="sr-only">{marker.label}</dt>
-          <dd className="text-6xl font-medium leading-none tracking-[-0.02em] sm:text-7xl">
+          <dd className="text-[min(3rem,12.5vw)] font-medium leading-none tracking-[-0.02em] sm:text-6xl lg:text-7xl">
             {marker.value}
           </dd>
           <dd className="mt-3 text-sm leading-relaxed text-white/65">

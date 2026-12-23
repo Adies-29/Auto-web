@@ -3,9 +3,11 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { VehicleDataService } from '../services/VehicleDataService.ts';
 import type { HeroFeatureSlide } from '../types/index.ts';
+import heroBackgroundImage from '../../assets/img/Hero-car.jpg';
 import { createClipWords, createStackedClipLines } from '../ui/clip.tsx';
 import { createBrandLogo } from '../ui/icons.tsx';
 import { h } from '../ui/jsx.tsx';
+import { createLiquidGlass } from '../ui/LiquidGlass.tsx';
 import { createCarouselDots } from '../ui/sharedComponents.tsx';
 
 export interface HeroSectionRefs {
@@ -21,11 +23,11 @@ export interface HeroSectionRefs {
   dotIdleClasses: readonly string[];
   statusCard: HTMLElement;
   slideCount: number;
+  backgroundMediaReady: Promise<void>;
+  destroyBackgroundMedia: () => void;
 }
 
 const BRAND_NAME = 'AUTO Mobile';
-
-
 
 
 export const HERO_TITLE = 'Know Your Car';
@@ -34,7 +36,15 @@ const HERO_TAGLINE_LINES: readonly [string, string] = [
   'Maintain Better.',
 ];
 
-const HERO_BACKGROUND_IMAGE = '/assets/hero/hero-car.webp';
+const HERO_BACKGROUND_IMAGE = heroBackgroundImage;
+const HERO_BACKGROUND_VIDEO =
+  'https://res.cloudinary.com/ppd2cqj8/video/upload/v1798031355/porsche_japan.mp4';
+
+// Saklar pidio
+const USE_HERO_BACKGROUND_VIDEO = true;
+const HERO_BACKGROUND_VIDEO_START_SECONDS = 1;
+const HERO_BACKGROUND_VIDEO_END_SECONDS = 10;
+const HERO_VIDEO_START_TIMEOUT_MS = 10000;
 const HERO_BACKGROUND_ALT =
   'Modern car photographed in a deep-navy editorial setting';
 
@@ -88,8 +98,96 @@ export class HeroSection {
     let parallaxLayerEl!: HTMLElement;
     let titleEl!: HTMLElement;
     let sliderWrapEl!: HTMLElement;
-    let statusCardEl!: HTMLElement;
+    let backgroundVideoEl!: HTMLVideoElement;
+    let fallbackBackgroundImageEl!: HTMLImageElement;
+    let resolveBackgroundMediaReady!: () => void;
+    let destroyBackgroundMedia = (): void => {};
+    const backgroundMediaReady = new Promise<void>((resolve) => {
+      resolveBackgroundMediaReady = resolve;
+    });
     const slideCards: HTMLElement[] = [];
+
+    if (!USE_HERO_BACKGROUND_VIDEO) resolveBackgroundMediaReady();
+
+    const slideCardContent = (
+      <div className="relative h-full w-full">
+        {HERO_SLIDES.map((slide, index) => (
+          <div
+            data-hero-slide={String(index)}
+            className={`absolute inset-0 flex items-center gap-3 p-3 will-change-transform ${
+              index === 0
+                ? 'pointer-events-auto'
+                : 'pointer-events-none opacity-0'
+            }`}
+            ref={(el) => {
+              slideCards[index] = el as HTMLElement;
+            }}
+          >
+            <img
+              className="size-14 shrink-0 rounded-xl object-cover"
+              src={slide.image}
+              alt={slide.alt}
+              loading="eager"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.7rem] font-medium uppercase tracking-wide text-white truncate">
+                {slide.category}
+              </p>
+              <p className="text-[0.7rem] uppercase text-white/80 truncate">
+                {slide.title}
+              </p>
+              <a
+                href={slide.ctaHref}
+                className="mt-1 inline-block text-[0.65rem] text-white/90 underline underline-offset-2 hover:text-white"
+              >
+                {slide.ctaLabel}
+              </a>
+            </div>
+          </div>
+        ))}
+      </div>
+    ) as HTMLElement;
+    const heroSlideCard = createLiquidGlass(slideCardContent, {
+      radius: 24,
+      tint: 'dark',
+      className: 'relative h-21 w-full overflow-hidden',
+    });
+    heroSlideCard
+      .querySelector('.relative.z-10')
+      ?.classList.add('h-full');
+
+    const statusCardContent = (
+      <div className="flex items-stretch gap-3">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+          <div className="flex items-start justify-between gap-1">
+            <p className="text-[1.875rem] font-medium leading-none tracking-[-0.02em]">
+              {demoStatus.badge}
+            </p>
+          </div>
+          <div className="flex items-center -space-x-1.5" aria-hidden="true">
+            <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-brand-light" />
+            <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-[#c2e029]" />
+            <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-accent-teal" />
+            <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-[#ffffff]" />
+          </div>
+          <p className="text-[0.65rem] text-white/80 leading-snug">
+            {demoStatus.caption}
+          </p>
+        </div>
+        <img
+          className="w-16 shrink-0 aspect-3/4 rounded-xl object-cover"
+          src={demoStatus.image}
+          alt={demoStatus.alt}
+          loading="eager"
+        />
+      </div>
+    ) as HTMLElement;
+    const heroStatusCard = createLiquidGlass(statusCardContent, {
+      radius: 24,
+      tint: 'dark',
+      className:
+        'w-full max-w-[20rem] p-3 will-change-transform sm:max-w-[15rem]',
+    });
 
     const section = (
       <section
@@ -104,14 +202,192 @@ export class HeroSection {
               parallaxLayerEl = el as HTMLElement;
             }}
           >
-            <img
-              className="h-full w-full object-cover"
-              src={HERO_BACKGROUND_IMAGE}
-              alt={HERO_BACKGROUND_ALT}
-              loading="eager"
-              fetchpriority="high"
-              decoding="sync"
-            />
+            {USE_HERO_BACKGROUND_VIDEO ? (
+              <div className="absolute inset-0">
+                <img
+                  className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-300"
+                  src={HERO_BACKGROUND_IMAGE}
+                  alt=""
+                  aria-hidden="true"
+                  loading="eager"
+                  ref={(el) => {
+                    fallbackBackgroundImageEl = el as HTMLImageElement;
+                  }}
+                />
+                <video
+                  className="absolute inset-0 h-full w-full origin-bottom object-cover opacity-0 transition-opacity duration-300"
+                  src={HERO_BACKGROUND_VIDEO}
+                  aria-label={HERO_BACKGROUND_ALT}
+                  muted
+                  playsinline
+                  preload="auto"
+                  ref={(el) => {
+                    backgroundVideoEl = el as HTMLVideoElement;
+                    backgroundVideoEl.defaultMuted = true;
+                    backgroundVideoEl.muted = true;
+                    backgroundVideoEl.playsInline = true;
+
+                    let mediaReadyResolved = false;
+                    let videoFailed = false;
+                    let playbackRequested = false;
+                    let startTimeoutId: number | null = window.setTimeout(
+                      showImageFallback,
+                      HERO_VIDEO_START_TIMEOUT_MS,
+                    );
+
+                    const resolveMediaReady = (): void => {
+                      if (mediaReadyResolved) return;
+                      mediaReadyResolved = true;
+                      resolveBackgroundMediaReady();
+                    };
+
+                    const clearStartTimeout = (): void => {
+                      if (startTimeoutId === null) return;
+                      window.clearTimeout(startTimeoutId);
+                      startTimeoutId = null;
+                    };
+
+                    const revealFallbackImage = (): void => {
+                      fallbackBackgroundImageEl.style.opacity = '1';
+                      resolveMediaReady();
+                    };
+
+                    function showImageFallback(): void {
+                      if (videoFailed) return;
+                      videoFailed = true;
+                      clearStartTimeout();
+                      backgroundVideoEl.pause();
+                      backgroundVideoEl.style.opacity = '0';
+
+                      if (fallbackBackgroundImageEl.complete) {
+                        revealFallbackImage();
+                        return;
+                      }
+
+                      fallbackBackgroundImageEl.addEventListener(
+                        'load',
+                        revealFallbackImage,
+                        { once: true },
+                      );
+                      fallbackBackgroundImageEl.addEventListener(
+                        'error',
+                        revealFallbackImage,
+                        { once: true },
+                      );
+                    }
+
+                    const handlePlaying = (): void => {
+                      if (videoFailed) {
+                        backgroundVideoEl.pause();
+                        return;
+                      }
+                      clearStartTimeout();
+                      fallbackBackgroundImageEl.style.opacity = '0';
+                      backgroundVideoEl.style.opacity = '1';
+                      resolveMediaReady();
+                    };
+
+                    const requestPlayback = (): void => {
+                      if (playbackRequested || videoFailed) return;
+                      playbackRequested = true;
+                      void backgroundVideoEl.play().catch((error: unknown) => {
+                        if (
+                          error instanceof DOMException &&
+                          error.name === 'AbortError'
+                        ) {
+                          playbackRequested = false;
+                          return;
+                        }
+                        showImageFallback();
+                      });
+                    };
+
+                    const handleLoadedMetadata = (): void => {
+                      if (
+                        Number.isFinite(backgroundVideoEl.duration) &&
+                        backgroundVideoEl.duration >
+                          HERO_BACKGROUND_VIDEO_START_SECONDS
+                      ) {
+                        backgroundVideoEl.currentTime =
+                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                      }
+                    };
+
+                    const handleTimeUpdate = (): void => {
+                      if (
+                        backgroundVideoEl.currentTime >=
+                        HERO_BACKGROUND_VIDEO_END_SECONDS
+                      ) {
+                        backgroundVideoEl.currentTime =
+                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                      }
+                    };
+
+                    backgroundVideoEl.addEventListener(
+                      'loadedmetadata',
+                      handleLoadedMetadata,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'canplay',
+                      requestPlayback,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'playing',
+                      handlePlaying,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'error',
+                      showImageFallback,
+                    );
+                    backgroundVideoEl.addEventListener(
+                      'timeupdate',
+                      handleTimeUpdate,
+                    );
+
+                    destroyBackgroundMedia = (): void => {
+                      clearStartTimeout();
+                      backgroundVideoEl.pause();
+                      backgroundVideoEl.removeEventListener(
+                        'loadedmetadata',
+                        handleLoadedMetadata,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'canplay',
+                        requestPlayback,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'playing',
+                        handlePlaying,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'error',
+                        showImageFallback,
+                      );
+                      backgroundVideoEl.removeEventListener(
+                        'timeupdate',
+                        handleTimeUpdate,
+                      );
+                      fallbackBackgroundImageEl.removeEventListener(
+                        'load',
+                        revealFallbackImage,
+                      );
+                      fallbackBackgroundImageEl.removeEventListener(
+                        'error',
+                        revealFallbackImage,
+                      );
+                      resolveMediaReady();
+                    };
+                  }}
+                />
+              </div>
+            ) : (
+              <img
+                className="h-full w-full object-cover"
+                src={HERO_BACKGROUND_IMAGE}
+                alt=""
+                aria-hidden="true"
+              />
+            )}
           </div>
           <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(15,47,99,0.65),rgba(15,47,99,0.35),rgba(15,47,99,0.75))]" />
         </div>
@@ -126,13 +402,26 @@ export class HeroSection {
               {createBrandLogo('size-10')}
               <span>{BRAND_NAME}</span>
             </a>
-          <div className="flex items-center justify-end gap-4 lg:gap-5" />
+          <div className="flex items-center justify-end">
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+              data-menu-open=""
+              className="flex size-10 items-center justify-center rounded-pill bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-brand-light"
+            >
+              <span className="flex flex-col gap-[5px]" aria-hidden="true">
+                <span className="h-px w-4 bg-white" />
+                <span className="h-px w-4 bg-white" />
+              </span>
+            </button>
+          </div>
         </header>
 
         <div className="relative z-10 px-6 sm:px-10 pt-10 sm:pt-12">
           <h1
             id="hero-title"
-            className="text-[11.1vw] font-medium uppercase leading-[0.85] tracking-[-0.02em] whitespace-nowrap select-none"
+            className="text-[9vw] min-[640px]:text-[8.6vw] md:text-[10.2vw] lg:text-[11.1vw] lg:text-center font-medium uppercase leading-[0.85] tracking-[-0.02em] whitespace-nowrap select-none"
             ref={(el) => {
               titleEl = el as HTMLElement;
             }}
@@ -142,7 +431,7 @@ export class HeroSection {
         </div>
 
         <div className="relative z-10 mt-auto flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6 px-6 pb-8 sm:px-10 sm:pb-10">
-          <p className="text-[2.4rem] font-medium uppercase leading-[0.95] tracking-[-0.02em] text-white/85">
+          <p className="text-[clamp(1.25rem,7vw,38.4px)] font-medium uppercase leading-[0.95] tracking-[-0.02em] text-white/85 md:text-[clamp(1.25rem,4.1vw,2.4rem)]">
             {tagline.node}
           </p>
 
@@ -153,74 +442,11 @@ export class HeroSection {
                 sliderWrapEl = el as HTMLElement;
               }}
             >
-              <div className="relative h-21 overflow-hidden rounded-card border border-white/15 bg-white/10 shadow-[0_20px_50px_rgba(15,47,99,0.2)] backdrop-blur-md">
-                {HERO_SLIDES.map((slide, index) => (
-                  <div
-                    data-hero-slide={String(index)}
-                    className={`absolute inset-0 flex items-center gap-3 p-3 will-change-transform ${
-                      index === 0
-                        ? 'pointer-events-auto'
-                        : 'pointer-events-none opacity-0'
-                    }`}
-                    ref={(el) => {
-                      slideCards[index] = el as HTMLElement;
-                    }}
-                  >
-                    <img
-                      className="size-14 shrink-0 rounded-xl object-cover"
-                      src={slide.image}
-                      alt={slide.alt}
-                      loading="eager"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[0.7rem] font-medium uppercase tracking-wide text-white truncate">
-                        {slide.category}
-                      </p>
-                      <p className="text-[0.7rem] uppercase text-white/80 truncate">
-                        {slide.title}
-                      </p>
-                      <a
-                        href={slide.ctaHref}
-                        className="mt-1 inline-block text-[0.65rem] text-white/90 underline underline-offset-2 hover:text-white"
-                      >
-                        {slide.ctaLabel}
-                      </a>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {heroSlideCard}
               {dots.container}
             </div>
 
-            <div
-              className="flex w-full max-w-[20rem] sm:max-w-[15rem] items-stretch gap-3 rounded-card border border-white/15 bg-white/10 p-3 shadow-[0_20px_50px_rgba(15,47,99,0.2)] backdrop-blur-md will-change-transform"
-              ref={(el) => {
-                statusCardEl = el as HTMLElement;
-              }}
-            >
-              <div className="flex flex-1 flex-col justify-between gap-2 min-w-0">
-                <div className="flex items-start justify-between gap-1">
-                  <p className="text-[1.875rem] font-medium leading-none tracking-[-0.02em]">
-                    {demoStatus.badge}
-                  </p>
-                </div>
-                <div className="flex items-center -space-x-1.5" aria-hidden="true">
-                  <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-brand-light" />
-                  <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-[#c2e029]" />
-                  <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-accent-teal" />
-                  <span className="size-3 rounded-pill ring-1 ring-brand-deep/50 bg-[#ffffff]" />
-                </div>
-                <p className="text-[0.65rem] text-white/80 leading-snug">
-                  {demoStatus.caption}
-                </p>
-              </div>
-              <img
-                className="w-16 shrink-0 aspect-3/4 rounded-xl object-cover"
-                src={demoStatus.image}
-                alt={demoStatus.alt}
-                loading="eager"
-              />
-            </div>
+            {heroStatusCard}
           </div>
         </div>
       </section>
@@ -237,8 +463,10 @@ export class HeroSection {
       dots: dots.buttons,
       dotActiveClasses: dots.activeClasses,
       dotIdleClasses: dots.idleClasses,
-      statusCard: statusCardEl,
+      statusCard: heroStatusCard,
       slideCount: HERO_SLIDES.length,
+      backgroundMediaReady,
+      destroyBackgroundMedia,
     };
   }
 }

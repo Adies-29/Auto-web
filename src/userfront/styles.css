@@ -19,7 +19,8 @@
 
 @media (max-width: 640px) {
   html.auto-mobile-active {
-    font-size: 4.444444vw;
+    /* Keep the fluid mobile scale continuous with the 640px tablet rule. */
+    font-size: clamp(10px, calc(26px - 2.5vw), 16px);
   }
 }
 
