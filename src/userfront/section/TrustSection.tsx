@@ -3,6 +3,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { CapabilitySlide } from '../types/index.ts';
 import { h } from '../ui/jsx.tsx';
+import { createLiquidGlass } from '../ui/LiquidGlass.tsx';
 import {
   createCarouselArrowButton,
   createCarouselDots,
@@ -67,7 +68,7 @@ const SWIPE_THRESHOLD_PX = 50;
 
 
 
-const SWIPE_COOLDOWN_MS = 450; 
+const SWIPE_COOLDOWN_MS = 1550; 
 
 function attachSwipe(
   el: HTMLElement,
@@ -120,7 +121,7 @@ function attachSwipe(
 }
 
 const WHEEL_THRESHOLD = 60;
-const WHEEL_COOLDOWN_MS = 450; // sesuaikan dengan durasi animasi carousel
+const WHEEL_COOLDOWN_MS = 1550; // sinkron dengan durasi animasi shuffle
 const WHEEL_IDLE_MS = 120; // tanpa event selama ini = gesture/momentum selesai
 const WHEEL_REPUSH_RATIO = 1.25; // deltaX harus naik sebanyak ini untuk dianggap dorongan baru
 
@@ -181,6 +182,161 @@ function attachWheelSwipe(
   );
 }
 
+const CARD_EXIT_MS = 1350;
+
+/**
+ * Kartu lama tetap dilempar ke samping seperti versi awal, lalu melengkung
+ * kembali dari sisi belakang dan diselipkan ke lapisan paling bawah deck.
+ */
+function attachCardTransition(
+  host: HTMLElement,
+  card: HTMLElement,
+  prevBtn: HTMLElement,
+  nextBtn: HTMLElement,
+  dots: readonly HTMLElement[],
+): void {
+  const total = dots.length;
+  const stack = host.querySelector<HTMLElement>('[data-card-stack]');
+  let index = 0;
+
+  const play = (dir: 1 | -1): void => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    // Hapus hanya kartu yang masih terbang; kartu yang sudah masuk deck dipertahankan.
+    host.querySelectorAll('[data-card-flying]').forEach((n) => n.remove());
+
+    const ghost = document.createElement('div');
+    ghost.dataset.cardFlying = '';
+    ghost.setAttribute('aria-hidden', 'true');
+    ghost.style.cssText = [
+      'position:absolute',
+      'inset:0',
+      'z-index:20',
+      'pointer-events:none',
+      'transform-origin:50% 50%',
+      'will-change:transform,opacity',
+    ].join(';');
+    ghost.append(card.cloneNode(true));
+    host.append(ghost);
+
+    // Fase 1: lempar kartu keluar ke kiri/kanan.
+    // Fase 2: kartu melengkung kembali dari sisi belakang deck.
+    // z-index turun ketika kembali agar kartu terlihat menyelip di belakang kartu aktif.
+    const toss = ghost.animate(
+      [
+        {
+          transform: 'translateX(0) translateY(0) rotate(0deg) scale(1)',
+          opacity: 1,
+          zIndex: '20',
+          offset: 0,
+        },
+        {
+          transform: `translateX(${-dir * 30}%) translateY(-4%) rotate(${-dir * 8}deg) scale(1.04)`,
+          opacity: 1,
+          zIndex: '20',
+          offset: 0.24,
+        },
+        {
+          transform: `translateX(${-dir * 95}%) translateY(6%) rotate(${-dir * 22}deg) scale(0.9)`,
+          opacity: 0.96,
+          zIndex: '20',
+          offset: 0.48,
+        },
+        {
+          // Berbalik arah dan melengkung ke belakang kartu utama.
+          transform: `translateX(${-dir * 54}%) translateY(-12%) rotate(${-dir * 12}deg) scale(0.82)`,
+          opacity: 0.88,
+          zIndex: '5',
+          offset: 0.68,
+        },
+        {
+          transform: `translateX(${-dir * 12}%) translateY(8%) rotate(${-dir * 4}deg) scale(0.72)`,
+          opacity: 0.58,
+          zIndex: '5',
+          offset: 0.88,
+        },
+        {
+          // Titik akhir berada di dalam deck; setelah ini kartu diturunkan ke layer terbawah.
+          transform: 'translate(8px, 12px) rotate(-5deg) scale(0.66)',
+          opacity: 0.18,
+          zIndex: '5',
+          offset: 1,
+        },
+      ],
+      {
+        duration: CARD_EXIT_MS,
+        easing: 'cubic-bezier(0.22, 0.72, 0.18, 1)',
+        fill: 'forwards',
+      },
+    );
+
+    toss.onfinish = () => {
+      toss.cancel();
+      if (!stack) {
+        ghost.remove();
+        return;
+      }
+
+      // Masukkan kartu yang sudah kembali ke paling bawah tumpukan.
+      ghost.removeAttribute('data-card-flying');
+      ghost.dataset.cardSettled = '';
+      ghost.style.inset = '0';
+      ghost.style.zIndex = '1';
+      ghost.style.opacity = '0';
+      ghost.style.transform = 'translate(8px, 12px) rotate(-5deg) scale(0.96)';
+      ghost.style.willChange = 'auto';
+      stack.prepend(ghost);
+
+      // Deck memberi respons kecil saat kartu diselipkan, bukan bergoyang kaku.
+      stack.querySelectorAll<HTMLElement>('[data-stack-layer]').forEach((layer, layerIndex) => {
+        const baseTransform = layer.style.transform;
+        const nudge = (layerIndex + 1) * 1.5;
+        layer.animate(
+          [
+            { transform: baseTransform },
+            { transform: `${baseTransform} translate(${dir * nudge}px, -2px)` },
+            { transform: baseTransform },
+          ],
+          {
+            duration: 620 + layerIndex * 55,
+            easing: 'cubic-bezier(0.34, 1.45, 0.64, 1)',
+          },
+        );
+      });
+
+      // Batasi riwayat DOM agar deck tetap ringan.
+      const settled = stack.querySelectorAll('[data-card-settled]');
+      if (settled.length > 3) settled[settled.length - 1]?.remove();
+    };
+
+    // Kartu berikutnya tetap muncul dengan spring dari implementasi awal.
+    card.animate(
+      [
+        { transform: `translateX(${dir * 6}%) rotate(${dir * 7}deg) scale(0.86)` },
+        { transform: 'translateX(0) rotate(0deg) scale(1)' },
+      ],
+      { duration: 950, easing: 'cubic-bezier(0.34, 1.45, 0.64, 1)' },
+    );
+  };
+
+  const go = (target: number, dir: 1 | -1): void => {
+    index = (target + total) % total;
+    play(dir);
+  };
+
+  prevBtn.addEventListener('click', () => go(index - 1, -1), true);
+  nextBtn.addEventListener('click', () => go(index + 1, 1), true);
+  dots.forEach((dot, i) => {
+    dot.addEventListener(
+      'click',
+      () => {
+        if (i !== index) go(i, i > index ? 1 : -1);
+      },
+      true,
+    );
+  });
+}
+
 export class TrustSection {
   public render(): TrustSectionRefs {
     const firstSlide = TRUST_SLIDES[0];
@@ -209,6 +365,8 @@ export class TrustSection {
     let captionTitle!: HTMLElement;
     let captionDesc!: HTMLElement;
     let stage!: HTMLElement;
+    let cardHost!: HTMLElement;
+    let cardSwap!: HTMLElement;
     const ghostWords: HTMLElement[] = [];
 
     const renderWordRow = (pair: readonly [string, string], rowOffset: number) => (
@@ -306,36 +464,86 @@ export class TrustSection {
                   cardHover = el as HTMLElement;
                 }}
               >
-                <figure className="relative aspect-3/4 rotate-6 overflow-hidden rounded-card bg-brand shadow-[0_24px_60px_rgba(15,47,99,0.22)]">
-                  <img
-                    src={firstSlide.image}
-                    alt={firstSlide.alt}
-                    loading="lazy"
-                    draggable="false"
-                    className="h-full w-full select-none object-cover will-change-[opacity]"
+                <div
+                  className="relative isolate"
+                  ref={(el) => {
+                    cardHost = el as HTMLElement;
+                  }}
+                >
+                  {/* Back kartu dibuat sedikit menyebar seperti deck sungguhan. */}
+                  <div
+                    data-card-stack
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-0"
+                  >
+                    <div
+                      data-stack-layer
+                      className="absolute inset-0 rounded-card border border-slate-200/80 bg-slate-100 shadow-[0_12px_28px_rgba(15,47,99,0.10)]"
+                      style={{ transform: 'translate(-8px, 10px) rotate(-10deg)', zIndex: 2 }}
+                    >
+                      <div className="absolute inset-2 rounded-[inherit] border border-slate-300/50" />
+                    </div>
+                    <div
+                      data-stack-layer
+                      className="absolute inset-0 rounded-card border border-white/80 bg-[#e7eef8] shadow-[0_14px_30px_rgba(15,47,99,0.12)]"
+                      style={{ transform: 'translate(8px, 8px) rotate(9deg)', zIndex: 3 }}
+                    >
+                      <div className="absolute inset-2 rounded-[inherit] border border-brand/10" />
+                    </div>
+                    <div
+                      data-stack-layer
+                      className="absolute inset-0 rounded-card border border-slate-200/80 bg-[#f8fafc] shadow-[0_16px_34px_rgba(15,47,99,0.14)]"
+                      style={{ transform: 'translate(4px, 4px) rotate(-3deg)', zIndex: 4 }}
+                    >
+                      <div className="absolute inset-2 rounded-[inherit] border border-slate-300/40" />
+                    </div>
+                  </div>
+
+                  <div
+                    className="relative z-10"
                     ref={(el) => {
-                      photo = el as HTMLImageElement;
+                      cardSwap = el as HTMLElement;
                     }}
-                  />
-                  <figcaption className="absolute inset-x-3 bottom-3 rounded-xl  px-3 py-2 text-white backdrop-blur-md">
-                    <p
-                      className="text-xs font-medium"
-                      ref={(el) => {
-                        captionTitle = el as HTMLElement;
-                      }}
-                    >
-                      {firstSlide.caption}
-                    </p>
-                    <p
-                      className="mt-0.5 text-[0.65rem] text-white/85 leading-snug"
-                      ref={(el) => {
-                        captionDesc = el as HTMLElement;
-                      }}
-                    >
-                      {firstSlide.descriptor}
-                    </p>
-                  </figcaption>
-                </figure>
+                  >
+                    <figure className="relative aspect-3/4 rotate-6 overflow-hidden rounded-card bg-brand shadow-[0_24px_60px_rgba(15,47,99,0.22)]">
+                      <img
+                        src={firstSlide.image}
+                        alt={firstSlide.alt}
+                        loading="lazy"
+                        draggable="false"
+                        className="h-full w-full select-none object-cover will-change-[opacity]"
+                        ref={(el) => {
+                          photo = el as HTMLImageElement;
+                        }}
+                      />
+                      <figcaption className="absolute inset-x-3 bottom-3">
+                        {createLiquidGlass(
+                          (
+                            <div className="px-3 py-2 text-white">
+                              <p
+                                className="text-xs font-medium"
+                                ref={(el) => {
+                                  captionTitle = el as HTMLElement;
+                                }}
+                              >
+                                {firstSlide.caption}
+                              </p>
+                              <p
+                                className="mt-0.5 text-[0.65rem] text-white/85 leading-snug"
+                                ref={(el) => {
+                                  captionDesc = el as HTMLElement;
+                                }}
+                              >
+                                {firstSlide.descriptor}
+                              </p>
+                            </div>
+                          ) as HTMLElement,
+                          { radius: 12, tint: 'dark' },
+                        )}
+                      </figcaption>
+                    </figure>
+                  </div>
+                </div>
               </div>
           </div>
         </div>
@@ -359,6 +567,8 @@ export class TrustSection {
       () => prev.button.click(),
       () => next.button.click(),
     );
+
+    attachCardTransition(cardHost, cardSwap, prev.button, next.button, dots.buttons);
 
     return {
       section,

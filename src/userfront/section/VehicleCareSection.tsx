@@ -4,6 +4,7 @@
 import type { VehicleCareCardItem } from '../types/index.ts';
 import { createClipWords, createStackedClipLines } from '../ui/clip.tsx';
 import { h } from '../ui/jsx.tsx';
+import { createLiquidGlass } from '../ui/LiquidGlass.tsx';
 
 export interface VehicleCareSectionRefs {
   section: HTMLElement;
@@ -95,7 +96,7 @@ export class VehicleCareSection {
           <div className="flex items-end gap-5">
             {CARE_CARDS.map((item) => {
               const marginClass = item.offsetBottom ? 'mb-8' : '';
-    
+
               let figureEl!: HTMLElement;
               let imgEl!: HTMLElement;
 
@@ -116,14 +117,24 @@ export class VehicleCareSection {
                     }}
                   />
                   <figcaption
-                    className={`absolute inset-x-3 bottom-3 rounded-xl px-4 py-3 text-white backdrop-blur-md `}
+                    className="absolute inset-x-3 bottom-3"
                   >
-                    <p className="text-sm font-medium leading-snug">
-                      {item.title}
-                    </p>
-                    <p className="mt-0.5 text-[0.65rem] text-white/85 leading-snug">
-                      {item.description}
-                    </p>
+                    {createLiquidGlass(
+                      (
+                        <div className="px-4 py-3 text-white">
+                          <p className="text-sm font-medium leading-snug">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-[0.65rem] text-white/85 leading-snug">
+                            {item.description}
+                          </p>
+                        </div>
+                      ) as HTMLElement,
+                      {
+                        radius: 12,
+                        tint: 'dark',
+                      },
+                    )}
                   </figcaption>
                 </figure>
               );
