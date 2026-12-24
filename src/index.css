@@ -125,6 +125,12 @@
   color: #fff;
 }
 
+@media (max-width: 767px) {
+  .vehicle-care-caption.liquid-glass--dark {
+    background: rgb(15 47 99 / 0.96);
+  }
+}
+
 .liquid-glass.is-pressed {
   scale: 1.035;
   transition-duration: 0.18s;

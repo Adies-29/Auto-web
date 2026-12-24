@@ -39,11 +39,18 @@ const HERO_TAGLINE_LINES: readonly [string, string] = [
 const HERO_BACKGROUND_IMAGE = heroBackgroundImage;
 const HERO_BACKGROUND_VIDEO =
   'https://res.cloudinary.com/ppd2cqj8/video/upload/v1798031355/porsche_japan.mp4';
+const HERO_BACKGROUND_MOBILE_VIDEO =
+  'https://res.cloudinary.com/ppd2cqj8/video/upload/v1798103220/SnapTik_White_Porche_Skyfall_Live_Wallpaper_4k_Full_HD_c_1.mp4';
 
 // Saklar pidio
 const USE_HERO_BACKGROUND_VIDEO = true;
 const HERO_BACKGROUND_VIDEO_START_SECONDS = 1;
 const HERO_BACKGROUND_VIDEO_END_SECONDS = 10;
+
+//Ved mobile
+const HERO_BACKGROUND_MOBILE_VIDEO_START_SECONDS = 3;
+const HERO_BACKGROUND_MOBILE_VIDEO_END_SECONDS = 14;
+const HERO_BACKGROUND_MOBILE_QUERY = '(max-width: 767px)';
 const HERO_VIDEO_START_TIMEOUT_MS = 10000;
 const HERO_BACKGROUND_ALT =
   'Modern car photographed in a deep-navy editorial setting';
@@ -184,7 +191,7 @@ export class HeroSection {
     ) as HTMLElement;
     const heroStatusCard = createLiquidGlass(statusCardContent, {
       radius: 24,
-      tint: 'dark',
+      tint: 'none',
       className:
         'w-full max-w-[20rem] p-3 will-change-transform sm:max-w-[15rem]',
     });
@@ -216,7 +223,6 @@ export class HeroSection {
                 />
                 <video
                   className="absolute inset-0 h-full w-full origin-bottom object-cover opacity-0 transition-opacity duration-300"
-                  src={HERO_BACKGROUND_VIDEO}
                   aria-label={HERO_BACKGROUND_ALT}
                   muted
                   playsinline
@@ -227,13 +233,25 @@ export class HeroSection {
                     backgroundVideoEl.muted = true;
                     backgroundVideoEl.playsInline = true;
 
+                    const mobileViewport = window.matchMedia(
+                      HERO_BACKGROUND_MOBILE_QUERY,
+                    );
+                    let activeVideoConfig = mobileViewport.matches
+                      ? {
+                          src: HERO_BACKGROUND_MOBILE_VIDEO,
+                          startSeconds:
+                            HERO_BACKGROUND_MOBILE_VIDEO_START_SECONDS,
+                          endSeconds: HERO_BACKGROUND_MOBILE_VIDEO_END_SECONDS,
+                        }
+                      : {
+                          src: HERO_BACKGROUND_VIDEO,
+                          startSeconds: HERO_BACKGROUND_VIDEO_START_SECONDS,
+                          endSeconds: HERO_BACKGROUND_VIDEO_END_SECONDS,
+                        };
                     let mediaReadyResolved = false;
                     let videoFailed = false;
                     let playbackRequested = false;
-                    let startTimeoutId: number | null = window.setTimeout(
-                      showImageFallback,
-                      HERO_VIDEO_START_TIMEOUT_MS,
-                    );
+                    let startTimeoutId: number | null = null;
 
                     const resolveMediaReady = (): void => {
                       if (mediaReadyResolved) return;
@@ -245,6 +263,14 @@ export class HeroSection {
                       if (startTimeoutId === null) return;
                       window.clearTimeout(startTimeoutId);
                       startTimeoutId = null;
+                    };
+
+                    const resetStartTimeout = (): void => {
+                      clearStartTimeout();
+                      startTimeoutId = window.setTimeout(
+                        showImageFallback,
+                        HERO_VIDEO_START_TIMEOUT_MS,
+                      );
                     };
 
                     const revealFallbackImage = (): void => {
@@ -305,22 +331,46 @@ export class HeroSection {
                     const handleLoadedMetadata = (): void => {
                       if (
                         Number.isFinite(backgroundVideoEl.duration) &&
-                        backgroundVideoEl.duration >
-                          HERO_BACKGROUND_VIDEO_START_SECONDS
+                        backgroundVideoEl.duration > activeVideoConfig.startSeconds
                       ) {
                         backgroundVideoEl.currentTime =
-                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                          activeVideoConfig.startSeconds;
                       }
                     };
 
                     const handleTimeUpdate = (): void => {
                       if (
                         backgroundVideoEl.currentTime >=
-                        HERO_BACKGROUND_VIDEO_END_SECONDS
+                        activeVideoConfig.endSeconds
                       ) {
                         backgroundVideoEl.currentTime =
-                          HERO_BACKGROUND_VIDEO_START_SECONDS;
+                          activeVideoConfig.startSeconds;
                       }
+                    };
+
+                    const handleViewportChange = (): void => {
+                      const nextVideoConfig = mobileViewport.matches
+                        ? {
+                            src: HERO_BACKGROUND_MOBILE_VIDEO,
+                            startSeconds:
+                              HERO_BACKGROUND_MOBILE_VIDEO_START_SECONDS,
+                            endSeconds:
+                              HERO_BACKGROUND_MOBILE_VIDEO_END_SECONDS,
+                          }
+                        : {
+                            src: HERO_BACKGROUND_VIDEO,
+                            startSeconds: HERO_BACKGROUND_VIDEO_START_SECONDS,
+                            endSeconds: HERO_BACKGROUND_VIDEO_END_SECONDS,
+                          };
+                      if (nextVideoConfig.src === activeVideoConfig.src) return;
+
+                      activeVideoConfig = nextVideoConfig;
+                      playbackRequested = false;
+                      backgroundVideoEl.pause();
+                      backgroundVideoEl.style.opacity = '0';
+                      resetStartTimeout();
+                      backgroundVideoEl.src = activeVideoConfig.src;
+                      backgroundVideoEl.load();
                     };
 
                     backgroundVideoEl.addEventListener(
@@ -343,9 +393,21 @@ export class HeroSection {
                       'timeupdate',
                       handleTimeUpdate,
                     );
+                    mobileViewport.addEventListener(
+                      'change',
+                      handleViewportChange,
+                    );
+
+                    resetStartTimeout();
+                    backgroundVideoEl.src = activeVideoConfig.src;
+                    backgroundVideoEl.load();
 
                     destroyBackgroundMedia = (): void => {
                       clearStartTimeout();
+                      mobileViewport.removeEventListener(
+                        'change',
+                        handleViewportChange,
+                      );
                       backgroundVideoEl.pause();
                       backgroundVideoEl.removeEventListener(
                         'loadedmetadata',
@@ -389,33 +451,17 @@ export class HeroSection {
               />
             )}
           </div>
-          <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(15,47,99,0.65),rgba(15,47,99,0.35),rgba(15,47,99,0.75))]" />
         </div>
 
-        <header className="relative z-20 grid grid-cols-[1fr_auto_1fr] items-center px-6 pt-6 sm:px-10 sm:pt-8 text-xs text-white">
-          <div aria-hidden="true" />
-            <a
-              href="#hero"
-              data-hero-brand=""
-              className="inline-flex items-center gap-2 text-base font-medium uppercase tracking-[0.2em] text-white whitespace-nowrap"
-            >
-              {createBrandLogo('size-10')}
-              <span>{BRAND_NAME}</span>
-            </a>
-          <div className="flex items-center justify-end">
-            <button
-              type="button"
-              aria-label="Open navigation menu"
-              aria-expanded="false"
-              data-menu-open=""
-              className="flex size-10 items-center justify-center rounded-pill bg-white/15 text-white backdrop-blur-md transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-brand-light"
-            >
-              <span className="flex flex-col gap-[5px]" aria-hidden="true">
-                <span className="h-px w-4 bg-white" />
-                <span className="h-px w-4 bg-white" />
-              </span>
-            </button>
-          </div>
+        <header className="relative z-20 flex items-center justify-center px-6 pt-6 text-xs text-white sm:px-10 sm:pt-8">
+          <a
+            href="#hero"
+            data-hero-brand=""
+            className="inline-flex items-center gap-2 text-base font-medium uppercase tracking-[0.2em] text-white whitespace-nowrap"
+          >
+            {createBrandLogo('size-10')}
+            <span>{BRAND_NAME}</span>
+          </a>
         </header>
 
         <div className="relative z-10 px-6 sm:px-10 pt-10 sm:pt-12">

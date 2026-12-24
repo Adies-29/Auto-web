@@ -102,7 +102,7 @@ export class VehicleCareSection {
 
               const node = (
                 <figure
-                  className={`relative flex-1 aspect-3/4 overflow-hidden rounded-card bg-surface will-change-transform ${marginClass}`}
+                  className={`relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-surface will-change-transform md:aspect-3/4 ${marginClass}`}
                   ref={(el) => {
                     figureEl = el as HTMLElement;
                   }}
@@ -111,30 +111,35 @@ export class VehicleCareSection {
                     src={item.image}
                     alt={item.alt}
                     loading="lazy"
-                    className="h-full w-full object-cover will-change-transform"
+                    className="aspect-[3/4] h-auto w-full shrink-0 object-cover will-change-transform md:aspect-auto md:h-full md:flex-1"
                     ref={(el) => {
                       imgEl = el as HTMLElement;
                     }}
                   />
-                  <figcaption
-                    className="absolute inset-x-3 bottom-3"
-                  >
-                    {createLiquidGlass(
-                      (
-                        <div className="px-4 py-3 text-white">
-                          <p className="text-sm font-medium leading-snug">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 text-[0.65rem] text-white/85 leading-snug">
-                            {item.description}
-                          </p>
-                        </div>
-                      ) as HTMLElement,
-                      {
-                        radius: 12,
-                        tint: 'dark',
-                      },
-                    )}
+
+                  <figcaption className="relative md:absolute md:inset-x-3 md:bottom-3">
+                    {/* Mobile: teks biasa di bawah foto. relative + bg supaya tidak tertimpa parallax gambar */}
+                    <div className="relative bg-surface px-3 py-3 md:hidden">
+                      <p className="text-xs font-semibold leading-snug text-ink">{item.title}</p>
+                      <p className="mt-1 text-[0.6875rem] leading-snug text-ink-soft">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    {/* Desktop: liquid glass di atas foto */}
+                    <div className="hidden md:block">
+                      {createLiquidGlass(
+                        (
+                          <div className="px-4 py-3 text-white">
+                            <p className="text-sm font-medium leading-snug">{item.title}</p>
+                            <p className="mt-0.5 text-[0.65rem] leading-snug text-white/85">
+                              {item.description}
+                            </p>
+                          </div>
+                        ) as HTMLElement,
+                        { radius: 12, tint: 'dark', className: 'w-full vehicle-care-caption' },
+                      )}
+                    </div>
                   </figcaption>
                 </figure>
               );
