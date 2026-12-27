@@ -33,7 +33,7 @@ export type NewModelVersion = {
 // POST   /admin/models/:modelId/versions        (multipart: file, version, accuracy?, notes?)
 // POST   /admin/models/:modelId/versions/:versionId/activate
 // DELETE /admin/models/:modelId/versions/:versionId
-let mockModels: AiModel[] = [
+const mockModels: AiModel[] = [
   {
     id: 'sentiment',
     name: 'Sentimen analisis',

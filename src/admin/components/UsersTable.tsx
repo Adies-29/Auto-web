@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { User } from '../services/usersService';
 import {
   Card,
@@ -53,13 +53,9 @@ export default function UsersTable({ users, isLoading }: UsersTableProps) {
   }, [users, search, roleFilter]);
 
   const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ROWS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
 
-  // Reset ke halaman 1 kalau hasil filter berubah / halaman melebihi total
-  useEffect(() => {
-    if (page > totalPages) setPage(1);
-  }, [page, totalPages]);
-
-  const start = (page - 1) * ROWS_PER_PAGE;
+  const start = (currentPage - 1) * ROWS_PER_PAGE;
   const visibleUsers = filteredUsers.slice(start, start + ROWS_PER_PAGE);
 
   return (
@@ -81,7 +77,10 @@ export default function UsersTable({ users, isLoading }: UsersTableProps) {
               />
               <Input
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Cari nama..."
                 className="w-full pl-8 sm:w-64"
               />
@@ -90,14 +89,20 @@ export default function UsersTable({ users, isLoading }: UsersTableProps) {
               <Button
                 variant={roleFilter === 'DRIVER' ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setRoleFilter('DRIVER')}
+                onClick={() => {
+                  setRoleFilter('DRIVER');
+                  setPage(1);
+                }}
               >
                 Driver
               </Button>
               <Button
                 variant={roleFilter === 'ALL' ? 'default' : 'outline'}
                 size="sm"
-                onClick={() => setRoleFilter('ALL')}
+                onClick={() => {
+                  setRoleFilter('ALL');
+                  setPage(1);
+                }}
               >
                 Semua
               </Button>
@@ -158,20 +163,20 @@ export default function UsersTable({ users, isLoading }: UsersTableProps) {
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
-              onClick={() => page > 1 && setPage(page - 1)}
+              onClick={() => currentPage > 1 && setPage(currentPage - 1)}
               text="Sebelumnya"
             />
           </PaginationItem>
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
             <PaginationItem key={p}>
-              <PaginationLink isActive={p === page} onClick={() => setPage(p)}>
+              <PaginationLink isActive={p === currentPage} onClick={() => setPage(p)}>
                 {p}
               </PaginationLink>
             </PaginationItem>
           ))}
           <PaginationItem>
             <PaginationNext
-              onClick={() => page < totalPages && setPage(page + 1)}
+              onClick={() => currentPage < totalPages && setPage(currentPage + 1)}
               text="Selanjutnya"
             />
           </PaginationItem>

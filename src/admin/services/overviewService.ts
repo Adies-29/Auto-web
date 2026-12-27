@@ -60,6 +60,24 @@ export type AnalyticsResult = {
   topAffectedVehicles: TopAffectedVehicle[];
 };
 
+type FleetLiveApiItem = {
+  id: string;
+  owner?: { name?: string };
+  licensePlate?: string;
+  connectionStatus: 'ONLINE' | 'OFFLINE';
+  healthScore: number;
+  healthStatus?: VehicleHealthStatus;
+  activeAlertsCount?: number;
+  unresolvedDtcCount?: number;
+};
+
+type AnalyticsAnomaliesApiResponse = {
+  dailyTrend?: Array<{ date: string; total?: number }>;
+  bySource?: Record<string, number>;
+  bySeverity?: Record<string, number>;
+  topAffectedVehicles?: TopAffectedVehicle[];
+};
+
 export const getOverview = () =>
   api.get<OverviewStats>('/admin/overview').then((res) => res.data);
 
@@ -69,7 +87,7 @@ export const getFleetLive = (params?: {
   search?: string;
 }) =>
   api
-    .get<any[]>('/admin/fleet-live', { params })
+    .get<FleetLiveApiItem[]>('/admin/fleet-live', { params })
     .then((res) =>
       (res.data ?? []).map((v) => ({
         id: v.id,
@@ -85,9 +103,9 @@ export const getFleetLive = (params?: {
 
 export const getAnalyticsAnomalies = (params?: { days?: number }) =>
   api
-    .get<any>('/admin/analytics/anomalies', { params })
+    .get<AnalyticsAnomaliesApiResponse>('/admin/analytics/anomalies', { params })
     .then((res) => ({
-      dailyTrend: (res.data.dailyTrend ?? []).map((item: any) => ({
+      dailyTrend: (res.data.dailyTrend ?? []).map((item) => ({
         date: item.date,
         count: item.total ?? 0,
       })),
