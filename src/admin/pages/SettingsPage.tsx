@@ -1,8 +1,7 @@
-import { useState, type FormEvent } from 'react';
-import axios from 'axios';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Add01Icon } from '@hugeicons/core-free-icons';
+import { useMemo, useState, type FormEvent } from 'react';
+import { Logout01Icon, ShieldKeyIcon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,366 +22,372 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ALLOW_DEV_AUTH_BYPASS } from '../config/navigation';
+import { getModuleLabel, sortModuleKeys } from '../constants/rbac';
+import { useUpdateUser } from '../hooks/useUsers';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  createAdminAccount,
-  getAdminAccounts,
-  setAdminAccountStatus,
-  type AdminAccount,
-  type CreateAdminInput,
-} from '../services/usersService';
+  hasAnyPermission,
+  logout,
+  logoutAllSessions,
+  setStoredAdminUser,
+  useCurrentAdmin,
+  type AuthUser,
+} from '../services/authService';
+import { getApiErrorMessage } from '../utils/error';
 
-const ADMIN_QUERY_KEY = ['admin-accounts'];
+type ProfileFormProps = {
+  user: AuthUser;
+  canEditProfile: boolean;
+};
 
-function getErrorMessage(error: unknown, fallback: string) {
-  if (axios.isAxiosError<{ message?: string }>(error)) {
-    return error.response?.data?.message ?? fallback;
-  }
+function ProfileForm({ user, canEditProfile }: ProfileFormProps) {
+  const updateUserMutation = useUpdateUser();
+  const [name, setName] = useState(user.name);
+  const [phone, setPhone] = useState(user.phone ?? '');
 
-  if (error instanceof Error && error.message.startsWith('Respons GET')) {
-    return error.message;
-  }
+  const isDirty =
+    name.trim() !== user.name || phone.trim() !== (user.phone ?? '');
 
-  return fallback;
-}
-
-export default function SettingsPage() {
-  const queryClient = useQueryClient();
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
-  const [adminToDisable, setAdminToDisable] = useState<AdminAccount | null>(
-    null,
-  );
-  const [form, setForm] = useState<CreateAdminInput>({
-    name: '',
-    email: '',
-    phone: '',
-    password: '',
-  });
-  const adminsQuery = useQuery({
-    queryKey: ADMIN_QUERY_KEY,
-    queryFn: getAdminAccounts,
-  });
-  const admins = adminsQuery.data ?? [];
-  const activeAdminCount = admins.filter((admin) => admin.isActive).length;
-
-  const resetForm = () =>
-    setForm({ name: '', email: '', phone: '', password: '' });
-
-  const createAdminMutation = useMutation({
-    mutationFn: createAdminAccount,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEY });
-      toast.success('Admin berhasil ditambahkan.');
-      setIsAddDialogOpen(false);
-      resetForm();
-    },
-    onError: (error) =>
-      toast.error(getErrorMessage(error, 'Gagal menambahkan admin.')),
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({
-      id,
-      isActive,
-    }: {
-      id: string;
-      isActive: boolean;
-    }) => setAdminAccountStatus(id, isActive),
-    onSuccess: async (_, variables) => {
-      await queryClient.invalidateQueries({ queryKey: ADMIN_QUERY_KEY });
-      toast.success(
-        variables.isActive
-          ? 'Admin berhasil diaktifkan.'
-          : 'Admin berhasil dinonaktifkan.',
-      );
-      setAdminToDisable(null);
-    },
-    onError: (error) =>
-      toast.error(getErrorMessage(error, 'Gagal mengubah status admin.')),
-  });
-
-  const handleCreateAdmin = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    createAdminMutation.mutate({
-      name: form.name.trim(),
-      email: form.email.trim(),
-      phone: form.phone.trim(),
-      password: form.password,
-    });
+    if (!canEditProfile) return;
+
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    if (!trimmedName) {
+      toast.error('Nama tidak boleh kosong.');
+      return;
+    }
+
+    try {
+      const updated = await updateUserMutation.mutateAsync({
+        id: user.id,
+        input: {
+          name: trimmedName,
+          phone: trimmedPhone,
+        },
+      });
+      setStoredAdminUser({
+        ...user,
+        name: updated.name,
+        phone: updated.phone,
+        updatedAt: updated.updatedAt,
+      });
+      toast.success('Profil akun berhasil diperbarui.');
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, 'Gagal memperbarui profil.'));
+    }
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Settings</h1>
-          <p className="text-sm text-muted-foreground">
-            Kelola akun admin dan akses ke panel admin.
-          </p>
-        </div>
-        <Button onClick={() => setIsAddDialogOpen(true)}>
-          <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-          Tambah Admin
-        </Button>
+    <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium">Nama Lengkap</span>
+          <Input
+            required
+            maxLength={120}
+            disabled={!canEditProfile || updateUserMutation.isPending}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-medium">Telepon</span>
+          <Input
+            type="tel"
+            maxLength={30}
+            disabled={!canEditProfile || updateUserMutation.isPending}
+            placeholder="081234567890"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </label>
       </div>
 
-      <Card size="sm">
-        <CardHeader>
-          <CardDescription>Total admin aktif</CardDescription>
-          <CardTitle className="text-2xl font-semibold tabular-nums">
-            {adminsQuery.isLoading ? '—' : activeAdminCount}
-          </CardTitle>
-        </CardHeader>
-      </Card>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium">Email</span>
+        <Input disabled value={user.email} className="bg-muted/40" />
+        <span className="text-xs text-muted-foreground">
+          Alamat email digunakan untuk masuk dan bersifat read-only.
+        </span>
+      </label>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Daftar Admin</CardTitle>
-          <CardDescription>
-            Admin nonaktif tidak dapat mengakses panel setelah backend
-            menerapkan status akun.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {adminsQuery.isLoading ? (
-            <Skeleton className="h-40 w-full" />
-          ) : adminsQuery.isError ? (
-            <div className="flex flex-col items-start gap-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-              <span>
-                {getErrorMessage(
-                  adminsQuery.error,
-                  'Gagal memuat daftar admin.',
-                )}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => adminsQuery.refetch()}
-              >
-                Coba lagi
-              </Button>
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nama</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Telepon</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {admins.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="py-8 text-center text-muted-foreground"
-                    >
-                      Belum ada akun admin.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  admins.map((admin) => (
-                    <TableRow key={admin.id}>
-                      <TableCell className="font-medium">
-                        {admin.name}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {admin.email}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {admin.phone || '—'}
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          className={
-                            admin.isActive
-                              ? 'bg-emerald-600/10 text-emerald-700'
-                              : 'bg-muted text-muted-foreground'
-                          }
-                        >
-                          {admin.isActive ? 'Aktif' : 'Nonaktif'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {admin.isActive ? (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={
-                              statusMutation.isPending || activeAdminCount <= 1
-                            }
-                            title={
-                              activeAdminCount <= 1
-                                ? 'Admin aktif terakhir tidak dapat dinonaktifkan.'
-                                : undefined
-                            }
-                            onClick={() => setAdminToDisable(admin)}
-                          >
-                            Nonaktifkan
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={statusMutation.isPending}
-                            onClick={() =>
-                              statusMutation.mutate({
-                                id: admin.id,
-                                isActive: true,
-                              })
-                            }
-                          >
-                            Aktifkan
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      <Dialog
-        open={isAddDialogOpen}
-        onOpenChange={(open) => {
-          setIsAddDialogOpen(open);
-          if (!open) resetForm();
-        }}
-      >
-        <DialogContent>
-          <form
-            onSubmit={handleCreateAdmin}
-            className="flex flex-col gap-4"
+      {!canEditProfile ? (
+        <p className="text-xs text-muted-foreground">
+          Akun Anda belum memiliki izin{' '}
+          <code className="font-mono">user.edit.own</code> untuk mengubah
+          profil.
+        </p>
+      ) : (
+        <div className="flex justify-end">
+          <Button
+            type="submit"
+            disabled={!isDirty || updateUserMutation.isPending}
           >
-            <DialogHeader>
-              <DialogTitle>Tambah Admin</DialogTitle>
-              <DialogDescription>
-                Buat akun baru dengan akses ke panel admin.
-              </DialogDescription>
-            </DialogHeader>
+            {updateUserMutation.isPending ? 'Menyimpan...' : 'Simpan Profil'}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
 
-            <div className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium">Nama</span>
-                <Input
-                  required
-                  autoComplete="name"
-                  value={form.name}
-                  onChange={(event) =>
-                    setForm({ ...form, name: event.target.value })
-                  }
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium">Email</span>
-                <Input
-                  required
-                  type="email"
-                  autoComplete="email"
-                  value={form.email}
-                  onChange={(event) =>
-                    setForm({ ...form, email: event.target.value })
-                  }
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium">Telepon</span>
-                <Input
-                  required
-                  type="tel"
-                  autoComplete="tel"
-                  value={form.phone}
-                  onChange={(event) =>
-                    setForm({ ...form, phone: event.target.value })
-                  }
-                />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-medium">
-                  Password (minimal 8 karakter)
-                </span>
-                <Input
-                  required
-                  type="password"
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={form.password}
-                  onChange={(event) =>
-                    setForm({ ...form, password: event.target.value })
-                  }
-                />
-              </label>
-            </div>
+export default function SettingsPage() {
+  const navigate = useNavigate();
+  const { data: currentAdmin, isLoading } = useCurrentAdmin();
+  const [logoutAllOpen, setLogoutAllOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={createAdminMutation.isPending}
-                onClick={() => setIsAddDialogOpen(false)}
-              >
-                Batal
-              </Button>
-              <Button type="submit" disabled={createAdminMutation.isPending}>
-                {createAdminMutation.isPending
-                  ? 'Menyimpan...'
-                  : 'Simpan Admin'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+  const handleLogoutCurrent = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout((path) => navigate(path, { replace: true }));
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
 
+  const handleConfirmLogoutAll = async () => {
+    setIsLoggingOutAll(true);
+    try {
+      const result = await logoutAllSessions((path) =>
+        navigate(path, { replace: true }),
+      );
+      setLogoutAllOpen(false);
+      if (result.remoteRevoked) {
+        toast.success('Semua sesi aktif telah diakhiri.');
+      } else {
+        toast.warning(
+          'Keluar dari perangkat ini. Gagal menghubungi server untuk mencabut perangkat lain.',
+        );
+      }
+    } finally {
+      setIsLoggingOutAll(false);
+    }
+  };
+
+  const canEditProfile =
+    ALLOW_DEV_AUTH_BYPASS ||
+    hasAnyPermission(currentAdmin?.permissions, ['user.edit.own', 'user.edit']);
+
+  const activeRoles = useMemo(() => {
+    if (!currentAdmin) return [];
+    if (currentAdmin.roles && currentAdmin.roles.length > 0) {
+      return currentAdmin.roles;
+    }
+    return [currentAdmin.role.toLowerCase()];
+  }, [currentAdmin]);
+
+  const groupedPermissions = useMemo(() => {
+    const map = new Map<string, string[]>();
+    for (const perm of currentAdmin?.permissions ?? []) {
+      const moduleKey = perm.split('.')[0] || 'other';
+      const list = map.get(moduleKey) ?? [];
+      list.push(perm);
+      map.set(moduleKey, list);
+    }
+    return sortModuleKeys(map.keys()).map((moduleKey) => ({
+      moduleKey,
+      label: getModuleLabel(moduleKey),
+      items: (map.get(moduleKey) ?? []).sort(),
+    }));
+  }, [currentAdmin]);
+
+  const totalPermissions = currentAdmin?.permissions?.length ?? 0;
+  const isAccountActive = currentAdmin?.isActive !== false;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Settings</h1>
+        <p className="text-sm text-muted-foreground">
+          Pengaturan profil akun saya, ringkasan hak akses, dan sesi aktif.
+        </p>
+      </div>
+
+      {isLoading && !currentAdmin ? (
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      ) : !currentAdmin ? (
+        <Card>
+          <CardContent className="text-sm text-muted-foreground">
+            Data profil tidak tersedia. Silakan masuk ulang.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-12">
+          {/* Card 1: Profil Saya */}
+          <Card className="lg:col-span-7">
+            <CardHeader>
+              <CardTitle>Profil Saya</CardTitle>
+              <CardDescription>
+                Perbarui informasi kontak pada akun Anda. Untuk mengelola
+                pengguna lain dan role, buka menu Pengguna.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ProfileForm
+                key={`${currentAdmin.id}-${currentAdmin.name}-${currentAdmin.phone ?? ''}`}
+                user={currentAdmin}
+                canEditProfile={canEditProfile}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Card 2: Hak Akses & Sesi Aktif */}
+          <Card className="lg:col-span-5">
+            <CardHeader>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-1.5">
+                    <HugeiconsIcon
+                      icon={ShieldKeyIcon}
+                      strokeWidth={2}
+                      className="size-4"
+                    />
+                    Hak Akses & Sesi Aktif
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    Ringkasan role dan izin efektif akun Anda.
+                  </CardDescription>
+                </div>
+                <Badge
+                  className={
+                    isAccountActive
+                      ? 'bg-emerald-600/10 text-emerald-700'
+                      : 'bg-muted text-muted-foreground'
+                  }
+                >
+                  {isAccountActive ? 'Aktif' : 'Nonaktif'}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-foreground">
+                  Role Aktif
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeRoles.length === 0 ? (
+                    <span className="text-xs text-muted-foreground">
+                      Belum ada role aktif.
+                    </span>
+                  ) : (
+                    activeRoles.map((roleName) => (
+                      <Badge
+                        key={roleName}
+                        variant="secondary"
+                        className="font-mono"
+                      >
+                        {roleName}
+                      </Badge>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-1.5 text-xs font-medium text-foreground tabular-nums">
+                  Ringkasan Izin Aktif ({totalPermissions})
+                </p>
+                {groupedPermissions.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Tidak ada izin aktif terdeteksi.
+                  </p>
+                ) : (
+                  <div className="flex max-h-56 flex-col gap-2 overflow-y-auto rounded-md border p-2.5">
+                    {groupedPermissions.map((group) => (
+                      <div key={group.moduleKey} className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-foreground">
+                            {group.label}
+                          </span>
+                          <span className="text-[0.625rem] text-muted-foreground tabular-nums">
+                            {group.items.length} izin
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          {group.items.map((perm) => (
+                            <Badge
+                              key={perm}
+                              variant="outline"
+                              className="font-mono"
+                            >
+                              {perm}
+                            </Badge>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 border-t pt-3">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={isLoggingOut || isLoggingOutAll}
+                  onClick={() => void handleLogoutCurrent()}
+                >
+                  <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
+                  {isLoggingOut ? 'Memproses...' : 'Logout dari Sesi Ini'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  disabled={isLoggingOut || isLoggingOutAll}
+                  onClick={() => setLogoutAllOpen(true)}
+                >
+                  <HugeiconsIcon icon={Logout01Icon} strokeWidth={2} />
+                  Keluar dari Semua Perangkat
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Sibling Dialog sesuai aturan @base-ui/react */}
       <Dialog
-        open={adminToDisable !== null}
+        open={logoutAllOpen}
         onOpenChange={(open) => {
-          if (!open) setAdminToDisable(null);
+          if (!open && !isLoggingOutAll) {
+            setLogoutAllOpen(false);
+          }
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Nonaktifkan admin?</DialogTitle>
+            <DialogTitle>Keluar dari semua perangkat?</DialogTitle>
             <DialogDescription>
-              {adminToDisable
-                ? `${adminToDisable.name} tidak dapat mengakses panel admin sampai akunnya diaktifkan kembali.`
-                : ''}
+              Seluruh sesi aktif akun Anda di semua browser dan perangkat lain
+              akan dicabut. Anda perlu masuk ulang untuk melanjutkan.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
               type="button"
               variant="outline"
-              disabled={statusMutation.isPending}
-              onClick={() => setAdminToDisable(null)}
+              disabled={isLoggingOutAll}
+              onClick={() => setLogoutAllOpen(false)}
             >
               Batal
             </Button>
             <Button
               type="button"
               variant="destructive"
-              disabled={statusMutation.isPending || !adminToDisable}
-              onClick={() => {
-                if (!adminToDisable) return;
-                statusMutation.mutate({
-                  id: adminToDisable.id,
-                  isActive: false,
-                });
-              }}
+              disabled={isLoggingOutAll}
+              onClick={() => void handleConfirmLogoutAll()}
             >
-              {statusMutation.isPending ? 'Menyimpan...' : 'Nonaktifkan'}
+              {isLoggingOutAll ? 'Memproses...' : 'Ya, Keluar Semua'}
             </Button>
           </DialogFooter>
         </DialogContent>

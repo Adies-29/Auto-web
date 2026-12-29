@@ -32,6 +32,7 @@ type PendingVehiclesTableProps = {
   errorMessage?: string;
   onRetry: () => void;
   onResolve: (vehicle: PendingVehicle) => void;
+  canManage?: boolean;
 };
 
 function VinBadgeCell({ vin }: { vin: string | null }) {
@@ -59,6 +60,7 @@ export default function PendingVehiclesTable({
   errorMessage,
   onRetry,
   onResolve,
+  canManage = true,
 }: PendingVehiclesTableProps) {
   const [search, setSearch] = useState('');
 
@@ -193,12 +195,14 @@ export default function PendingVehiclesTable({
                         <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300">
                           PENDING
                         </Badge>
-                        <Button
-                          size="xs"
-                          onClick={() => onResolve(vehicle)}
-                        >
-                          Petakan & Verifikasi
-                        </Button>
+                        {canManage && (
+                          <Button
+                            size="xs"
+                            onClick={() => onResolve(vehicle)}
+                          >
+                            Petakan & Verifikasi
+                          </Button>
+                        )}
                       </div>
                     </TableCell>
                   </TableRow>

@@ -15,9 +15,11 @@ import {
 } from '@/components/ui/dialog';
 import CatalogFormDialog from '../components/CatalogFormDialog';
 import PendingVehiclesTable from '../components/PendingVehiclesTable';
+import PermissionGate from '../components/PermissionGate';
 import ResolveVinDialog from '../components/ResolveVinDialog';
 import VehicleCatalogTable from '../components/VehicleCatalogTable';
 import VinRulesDialog from '../components/VinRulesDialog';
+import { ALLOW_DEV_AUTH_BYPASS } from '../config/navigation';
 import { getApiErrorMessage } from '../constants/vehicleCatalog';
 import {
   useDeactivateVehicleCatalog,
@@ -25,6 +27,7 @@ import {
   useUpdateVehicleCatalog,
   useVehicleCatalogs,
 } from '../hooks/useVehicleCatalog';
+import { hasPermission, useCurrentAdmin } from '../services/authService';
 import type {
   PendingVehicle,
   VehicleCatalog,
@@ -33,9 +36,16 @@ import type {
 type CatalogTab = 'catalog' | 'pending';
 
 export default function VehicleCatalogPage() {
+  const { data: currentAdmin } = useCurrentAdmin();
+  const canManageCatalog =
+    ALLOW_DEV_AUTH_BYPASS ||
+    hasPermission(currentAdmin?.permissions, 'vehicle_catalog.manage');
+
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: CatalogTab =
-    searchParams.get('tab') === 'pending' ? 'pending' : 'catalog';
+    canManageCatalog && searchParams.get('tab') === 'pending'
+      ? 'pending'
+      : 'catalog';
 
   const [includeInactive, setIncludeInactive] = useState(false);
 
@@ -60,8 +70,11 @@ export default function VehicleCatalogPage() {
   const [selectedResolveCatalogId, setSelectedResolveCatalogId] = useState('');
 
   const catalogsQuery = useVehicleCatalogs({ includeInactive });
-  const activeCatalogsQuery = useVehicleCatalogs({ includeInactive: false });
-  const pendingQuery = usePendingVehicles();
+  const activeCatalogsQuery = useVehicleCatalogs(
+    { includeInactive: false },
+    canManageCatalog,
+  );
+  const pendingQuery = usePendingVehicles(canManageCatalog);
 
   const deactivateMutation = useDeactivateVehicleCatalog();
   const updateCatalogMutation = useUpdateVehicleCatalog();
@@ -166,10 +179,12 @@ export default function VehicleCatalogPage() {
           </p>
         </div>
 
-        <Button onClick={openCreateCatalog}>
-          <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
-          Tambah Katalog
-        </Button>
+        <PermissionGate require="vehicle_catalog.manage">
+          <Button onClick={openCreateCatalog}>
+            <HugeiconsIcon icon={Add01Icon} strokeWidth={2} />
+            Tambah Katalog
+          </Button>
+        </PermissionGate>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -180,26 +195,28 @@ export default function VehicleCatalogPage() {
         >
           Master Katalog
         </Button>
-        <Button
-          size="sm"
-          variant={activeTab === 'pending' ? 'default' : 'outline'}
-          onClick={() => setTab('pending')}
-          className="gap-1.5"
-        >
-          <span>Antrean Verifikasi VIN</span>
-          {pendingCount > 0 && (
-            <Badge
-              variant={activeTab === 'pending' ? 'secondary' : 'outline'}
-              className={
-                activeTab === 'pending'
-                  ? undefined
-                  : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
-              }
-            >
-              {pendingCount}
-            </Badge>
-          )}
-        </Button>
+        {canManageCatalog && (
+          <Button
+            size="sm"
+            variant={activeTab === 'pending' ? 'default' : 'outline'}
+            onClick={() => setTab('pending')}
+            className="gap-1.5"
+          >
+            <span>Antrean Verifikasi VIN</span>
+            {pendingCount > 0 && (
+              <Badge
+                variant={activeTab === 'pending' ? 'secondary' : 'outline'}
+                className={
+                  activeTab === 'pending'
+                    ? undefined
+                    : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                }
+              >
+                {pendingCount}
+              </Badge>
+            )}
+          </Button>
+        )}
       </div>
 
       {activeTab === 'catalog' ? (
@@ -222,6 +239,7 @@ export default function VehicleCatalogPage() {
           onManageVinRules={setVinRulesCatalog}
           onRequestDeactivate={setCatalogToDeactivate}
           onReactivate={handleReactivate}
+          canManage={canManageCatalog}
           isStatusMutating={
             deactivateMutation.isPending || updateCatalogMutation.isPending
           }
@@ -241,73 +259,78 @@ export default function VehicleCatalogPage() {
           }
           onRetry={() => pendingQuery.refetch()}
           onResolve={handleOpenResolve}
+          canManage={canManageCatalog}
         />
       )}
 
-      {/* Sibling Dialog 1: Tambah / Edit Katalog */}
-      <CatalogFormDialog
-        open={isCatalogFormOpen}
-        onOpenChange={handleCatalogDialogOpenChange}
-        initialCatalog={editingCatalog}
-        initialBrandHint={createBrandHint}
-        onSaved={handleCatalogSaved}
-      />
+      {canManageCatalog && (
+        <>
+          {/* Sibling Dialog 1: Tambah / Edit Katalog */}
+          <CatalogFormDialog
+            open={isCatalogFormOpen}
+            onOpenChange={handleCatalogDialogOpenChange}
+            initialCatalog={editingCatalog}
+            initialBrandHint={createBrandHint}
+            onSaved={handleCatalogSaved}
+          />
 
-      {/* Sibling Dialog 2: Kelola Aturan Prefix VIN */}
-      <VinRulesDialog
-        catalog={vinRulesCatalog}
-        onOpenChange={(open) => {
-          if (!open) setVinRulesCatalog(null);
-        }}
-      />
+          {/* Sibling Dialog 2: Kelola Aturan Prefix VIN */}
+          <VinRulesDialog
+            catalog={vinRulesCatalog}
+            onOpenChange={(open) => {
+              if (!open) setVinRulesCatalog(null);
+            }}
+          />
 
-      {/* Sibling Dialog 3: Resolusi Kendaraan PENDING_CATALOG */}
-      <ResolveVinDialog
-        vehicle={vehicleToResolve}
-        open={vehicleToResolve !== null && !isCatalogFormOpen}
-        onOpenChange={handleResolveDialogOpenChange}
-        activeCatalogs={activeCatalogsQuery.data ?? []}
-        selectedCatalogId={selectedResolveCatalogId}
-        onSelectCatalogId={setSelectedResolveCatalogId}
-        onRequestCreateCatalog={openCreateCatalogFromResolve}
-      />
+          {/* Sibling Dialog 3: Resolusi Kendaraan PENDING_CATALOG */}
+          <ResolveVinDialog
+            vehicle={vehicleToResolve}
+            open={vehicleToResolve !== null && !isCatalogFormOpen}
+            onOpenChange={handleResolveDialogOpenChange}
+            activeCatalogs={activeCatalogsQuery.data ?? []}
+            selectedCatalogId={selectedResolveCatalogId}
+            onSelectCatalogId={setSelectedResolveCatalogId}
+            onRequestCreateCatalog={openCreateCatalogFromResolve}
+          />
 
-      {/* Sibling Dialog 4: Konfirmasi Soft-Deactivate */}
-      <Dialog
-        open={catalogToDeactivate !== null}
-        onOpenChange={(open) => {
-          if (!open) setCatalogToDeactivate(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Nonaktifkan entri katalog?</DialogTitle>
-            <DialogDescription>
-              {catalogToDeactivate
-                ? `${catalogToDeactivate.brand} ${catalogToDeactivate.model} ${catalogToDeactivate.variant} akan disembunyikan dari daftar pilihan driver baru. Data kendaraan existing milik driver tetap aman dan tidak dihapus.`
-                : ''}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={deactivateMutation.isPending}
-              onClick={() => setCatalogToDeactivate(null)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={deactivateMutation.isPending || !catalogToDeactivate}
-              onClick={handleConfirmDeactivate}
-            >
-              {deactivateMutation.isPending ? 'Menyimpan...' : 'Nonaktifkan'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* Sibling Dialog 4: Konfirmasi Soft-Deactivate */}
+          <Dialog
+            open={catalogToDeactivate !== null}
+            onOpenChange={(open) => {
+              if (!open) setCatalogToDeactivate(null);
+            }}
+          >
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Nonaktifkan entri katalog?</DialogTitle>
+                <DialogDescription>
+                  {catalogToDeactivate
+                    ? `${catalogToDeactivate.brand} ${catalogToDeactivate.model} ${catalogToDeactivate.variant} akan disembunyikan dari daftar pilihan driver baru. Data kendaraan existing milik driver tetap aman dan tidak dihapus.`
+                    : ''}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={deactivateMutation.isPending}
+                  onClick={() => setCatalogToDeactivate(null)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={deactivateMutation.isPending || !catalogToDeactivate}
+                  onClick={handleConfirmDeactivate}
+                >
+                  {deactivateMutation.isPending ? 'Menyimpan...' : 'Nonaktifkan'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
     </div>
   );
 }

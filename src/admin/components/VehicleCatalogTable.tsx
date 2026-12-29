@@ -57,6 +57,7 @@ type VehicleCatalogTableProps = {
   onManageVinRules: (catalog: VehicleCatalog) => void;
   onRequestDeactivate: (catalog: VehicleCatalog) => void;
   onReactivate: (catalog: VehicleCatalog) => void;
+  canManage?: boolean;
   isStatusMutating?: boolean;
 };
 
@@ -72,6 +73,7 @@ export default function VehicleCatalogTable({
   onManageVinRules,
   onRequestDeactivate,
   onReactivate,
+  canManage = true,
   isStatusMutating = false,
 }: VehicleCatalogTableProps) {
   const [search, setSearch] = useState('');
@@ -241,14 +243,14 @@ export default function VehicleCatalogTable({
                 <TableHead>BBM & Transmisi</TableHead>
                 <TableHead>Label AI Vision</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Aksi</TableHead>
+                {canManage && <TableHead className="text-right">Aksi</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {visibleCatalogs.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={7}
+                    colSpan={canManage ? 7 : 6}
                     className="py-8 text-center text-muted-foreground"
                   >
                     Tidak ada entri katalog yang cocok dengan filter.
@@ -305,47 +307,49 @@ export default function VehicleCatalogTable({
                         {catalog.isActive ? 'Aktif' : 'Nonaktif'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center justify-end gap-1">
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => onManageVinRules(catalog)}
-                          title="Kelola aturan prefix VIN"
-                        >
-                          <HugeiconsIcon icon={Key01Icon} strokeWidth={2} />
-                          Rule VIN
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => onEdit(catalog)}
-                          title="Edit katalog"
-                        >
-                          <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
-                          Edit
-                        </Button>
-                        {catalog.isActive ? (
+                    {canManage && (
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <Button
                             size="xs"
                             variant="outline"
-                            disabled={isStatusMutating}
-                            onClick={() => onRequestDeactivate(catalog)}
+                            onClick={() => onManageVinRules(catalog)}
+                            title="Kelola aturan prefix VIN"
                           >
-                            Nonaktifkan
+                            <HugeiconsIcon icon={Key01Icon} strokeWidth={2} />
+                            Rule VIN
                           </Button>
-                        ) : (
                           <Button
                             size="xs"
                             variant="outline"
-                            disabled={isStatusMutating}
-                            onClick={() => onReactivate(catalog)}
+                            onClick={() => onEdit(catalog)}
+                            title="Edit katalog"
                           >
-                            Aktifkan
+                            <HugeiconsIcon icon={Edit02Icon} strokeWidth={2} />
+                            Edit
                           </Button>
-                        )}
-                      </div>
-                    </TableCell>
+                          {catalog.isActive ? (
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              disabled={isStatusMutating}
+                              onClick={() => onRequestDeactivate(catalog)}
+                            >
+                              Nonaktifkan
+                            </Button>
+                          ) : (
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              disabled={isStatusMutating}
+                              onClick={() => onReactivate(catalog)}
+                            >
+                              Aktifkan
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))
               )}

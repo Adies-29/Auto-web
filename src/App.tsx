@@ -1,31 +1,18 @@
-﻿import { BrowserRouter, Navigate, Routes, Route, Outlet } from 'react-router-dom';
+import { BrowserRouter, Outlet, Route, Routes } from 'react-router-dom';
+import LandingPage from './pages/LandingPage';
+import ProtectedRoute from './router/ProtectedRoute';
+import PermissionGuard from './admin/components/PermissionGuard';
+import { ALLOW_DEV_AUTH_BYPASS } from './admin/config/navigation';
+import AdminLayout from './admin/layout/AdminLayout';
+import AnalyticsPage from './admin/pages/AnalyticsPage';
+import KnowledgePage from './admin/pages/KnowledgePage';
 import LoginPage from './admin/pages/LoginPage';
 import OverviewPage from './admin/pages/OverviewPage';
-import AnalyticsPage from './admin/pages/AnalyticsPage';
 import ReviewsPage from './admin/pages/ReviewsPage';
-import UsersPage from './admin/pages/UsersPage';
-import KnowledgePage from './admin/pages/KnowledgePage';
+import RolesPage from './admin/pages/RolesPage';
 import SettingsPage from './admin/pages/SettingsPage';
+import UsersPage from './admin/pages/UsersPage';
 import VehicleCatalogPage from './admin/pages/VehicleCatalogPage';
-import AdminLayout from './admin/layout/AdminLayout';
-import ProtectedRoute from './router/ProtectedRoute';
-import LandingPage from './pages/LandingPage';
-import { canManageVehicleCatalog, useCurrentAdmin } from './admin/services/authService';
-
-// false = proteksi aktif (wajib login); true = bypass saat development.
-const DISABLE_AUTH = false;
-
-function VehicleCatalogGuard() {
-  const { data: currentAdmin } = useCurrentAdmin();
-  const allowed = canManageVehicleCatalog(
-    currentAdmin ?? null,
-    DISABLE_AUTH && import.meta.env.DEV,
-  );
-  if (!allowed) {
-    return <Navigate to="/admin" replace />;
-  }
-  return <VehicleCatalogPage />;
-}
 
 function App() {
   return (
@@ -36,25 +23,85 @@ function App() {
         {/* Public routes */}
         <Route path="/admin/login" element={<LoginPage />} />
 
-        {/* Bypass hanya tersedia di development; production selalu memakai proteksi. */}
+        {/* Bypass hanya tersedia di development bila DISABLE_AUTH=true di navigation.ts */}
         <Route
-          element={
-            DISABLE_AUTH && import.meta.env.DEV ? (
-              <Outlet />
-            ) : (
-              <ProtectedRoute />
-            )
-          }
+          element={ALLOW_DEV_AUTH_BYPASS ? <Outlet /> : <ProtectedRoute />}
         >
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<OverviewPage />} />
-            <Route path="analytics" element={<AnalyticsPage />} />
-            <Route path="reviews" element={<ReviewsPage />} />
-            <Route path="users" element={<UsersPage />} />
-            <Route path="knowledge" element={<KnowledgePage />} />
-            <Route path="vehicle-catalog" element={<VehicleCatalogGuard />} />
+          <Route
+            path="/admin"
+            element={
+              <PermissionGuard>
+                <AdminLayout />
+              </PermissionGuard>
+            }
+          >
+            <Route
+              index
+              element={
+                <PermissionGuard requireAny={['admin.view']} redirectOnIndex>
+                  <OverviewPage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="analytics"
+              element={
+                <PermissionGuard requireAny={['admin.view']}>
+                  <AnalyticsPage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="reviews"
+              element={
+                <PermissionGuard requireAny={['admin.view']}>
+                  <ReviewsPage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="users"
+              element={
+                <PermissionGuard requireAny={['user.view']}>
+                  <UsersPage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="roles"
+              element={
+                <PermissionGuard requireAny={['role.view']}>
+                  <RolesPage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="knowledge"
+              element={
+                <PermissionGuard requireAny={['knowledge.view']}>
+                  <KnowledgePage />
+                </PermissionGuard>
+              }
+            />
+            <Route
+              path="vehicle-catalog"
+              element={
+                <PermissionGuard
+                  requireAny={['vehicle_catalog.view', 'vehicle_catalog.manage']}
+                >
+                  <VehicleCatalogPage />
+                </PermissionGuard>
+              }
+            />
             {/*<Route path="models" element={<ModelsPage />} />*/}
-            <Route path="settings" element={<SettingsPage />} />
+            <Route
+              path="settings"
+              element={
+                <PermissionGuard>
+                  <SettingsPage />
+                </PermissionGuard>
+              }
+            />
           </Route>
         </Route>
       </Routes>

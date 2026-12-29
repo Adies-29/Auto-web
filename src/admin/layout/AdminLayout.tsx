@@ -1,15 +1,8 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  Analytics01Icon,
-  Car02Icon,
-  Comment01Icon,
-  DashboardSquare02Icon,
-  BookUploadIcon,
-  Logout01Icon,
-  Settings01Icon,
-  UserGroupIcon,
-} from '@hugeicons/core-free-icons';
+import { Logout01Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Sidebar,
   SidebarContent,
@@ -18,63 +11,58 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarHeader,
+  SidebarInset,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
-  SidebarInset,
 } from '@/components/ui/sidebar';
-import { Button } from '@/components/ui/button';
+import {
+  ALLOW_DEV_AUTH_BYPASS,
+  getAllowedNavItems,
+} from '../config/navigation';
+import { useAuthStorageSync } from '../hooks/useAuthStorageSync';
 import { useOverview } from '../hooks/useOverview';
 import {
-  canManageVehicleCatalog,
+  hasPermission,
   logout,
   useCurrentAdmin,
 } from '../services/authService';
 
-const baseMenuItems = [
-  { label: 'Overview', url: '/admin', icon: DashboardSquare02Icon },
-  { label: 'Analytics', url: '/admin/analytics', icon: Analytics01Icon },
-  { label: 'Ulasan', url: '/admin/reviews', icon: Comment01Icon },
-  { label: 'Pengguna', url: '/admin/users', icon: UserGroupIcon },
-  { label: 'Knowledge', url: '/admin/knowledge', icon: BookUploadIcon },
-  {
-    label: 'Katalog Kendaraan',
-    url: '/admin/vehicle-catalog',
-    icon: Car02Icon,
-    requiresCatalogPermission: true,
-  },
-  // { label: 'Model AI', url: '/admin/models', icon: AiBrain01Icon },
-  { label: 'Settings', url: '/admin/settings', icon: Settings01Icon },
-];
-
 export default function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  useAuthStorageSync();
   const { data: currentAdmin } = useCurrentAdmin();
-  const canViewCatalog = canManageVehicleCatalog(
+
+  const visibleMenuItems = getAllowedNavItems(
     currentAdmin ?? null,
-    import.meta.env.DEV,
+    ALLOW_DEV_AUTH_BYPASS,
   );
-  const { data: overviewStats } = useOverview();
+  const canViewOverview =
+    ALLOW_DEV_AUTH_BYPASS ||
+    hasPermission(currentAdmin?.permissions, 'admin.view');
+  const { data: overviewStats } = useOverview(canViewOverview);
   const pendingCatalogCount = overviewStats?.pendingCatalogVehicles ?? 0;
 
-  const visibleMenuItems = baseMenuItems.filter(
-    (item) => !item.requiresCatalogPermission || canViewCatalog,
-  );
+  const activeRoles =
+    currentAdmin?.roles && currentAdmin.roles.length > 0
+      ? currentAdmin.roles
+      : currentAdmin?.role
+        ? [currentAdmin.role.toLowerCase()]
+        : [];
 
   const handleLogout = () => {
-    logout();
-    navigate('/admin/login');
+    void logout((path) => navigate(path, { replace: true }));
   };
 
   return (
     <SidebarProvider>
       <Sidebar variant="inset">
         <SidebarHeader>
-          <div className="px-2 py-3 font-bold text-lg">Admin AUTO</div>
+          <div className="px-2 py-3 text-lg font-bold">Admin AUTO</div>
         </SidebarHeader>
 
         <SidebarContent>
@@ -90,14 +78,15 @@ export default function AdminLayout() {
 
                   return (
                     <SidebarMenuItem key={item.url}>
-                      <SidebarMenuButton 
+                      <SidebarMenuButton
                         isActive={isActive}
                         render={<Link to={item.url} />}
                       >
                         <HugeiconsIcon icon={item.icon} strokeWidth={2} />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
-                      {item.requiresCatalogPermission &&
+                      {item.showPendingCatalogBadge &&
+                        canViewOverview &&
                         pendingCatalogCount > 0 && (
                           <SidebarMenuBadge className="bg-amber-500/15 text-amber-800 dark:text-amber-300">
                             {pendingCatalogCount}
@@ -134,9 +123,35 @@ export default function AdminLayout() {
       </Sidebar>
 
       <SidebarInset>
-        <header className="flex h-14 items-center gap-2 border-b px-4">
-          <SidebarTrigger />
-          <h2 className="font-semibold">Admin Panel</h2>
+        <header className="flex h-14 items-center justify-between gap-2 border-b px-4">
+          <div className="flex items-center gap-2">
+            <SidebarTrigger />
+            <h2 className="font-semibold">Admin Panel</h2>
+          </div>
+
+          {currentAdmin && (
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="hidden max-w-[12rem] truncate text-xs font-medium text-foreground sm:inline">
+                {currentAdmin.name}
+              </span>
+              <div className="flex items-center gap-1">
+                {activeRoles.slice(0, 2).map((roleName) => (
+                  <Badge
+                    key={roleName}
+                    variant="secondary"
+                    className="font-mono"
+                  >
+                    {roleName}
+                  </Badge>
+                ))}
+                {activeRoles.length > 2 && (
+                  <Badge variant="outline" className="tabular-nums">
+                    +{activeRoles.length - 2}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
         </header>
 
         <main className="flex-1 p-6">
