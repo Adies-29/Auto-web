@@ -35,6 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import PermissionGate from '../components/PermissionGate';
 import {
   useDeleteKnowledgeDocument,
   useKnowledgeDocument,
@@ -418,14 +419,16 @@ function DocumentDetailDialog({
             Tutup
           </Button>
           {document && (
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => onDelete(document)}
-            >
-              <HugeiconsIcon icon={Delete01Icon} strokeWidth={2} />
-              Hapus dokumen
-            </Button>
+            <PermissionGate require="knowledge.manage">
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => onDelete(document)}
+              >
+                <HugeiconsIcon icon={Delete01Icon} strokeWidth={2} />
+                Hapus dokumen
+              </Button>
+            </PermissionGate>
           )}
         </DialogFooter>
       </DialogContent>
@@ -486,10 +489,12 @@ export default function KnowledgePage() {
             pertanyaan pengguna.
           </p>
         </div>
-        <Button onClick={() => setUploadOpen(true)}>
-          <HugeiconsIcon icon={FileUploadIcon} strokeWidth={2} />
-          Upload Dokumen
-        </Button>
+        <PermissionGate require="knowledge.manage">
+          <Button onClick={() => setUploadOpen(true)}>
+            <HugeiconsIcon icon={FileUploadIcon} strokeWidth={2} />
+            Upload Dokumen
+          </Button>
+        </PermissionGate>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -597,15 +602,17 @@ export default function KnowledgePage() {
                       className="py-8 text-center text-muted-foreground"
                     >
                       <p>Belum ada dokumen knowledge base.</p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="mt-3"
-                        onClick={() => setUploadOpen(true)}
-                      >
-                        <HugeiconsIcon icon={FileUploadIcon} strokeWidth={2} />
-                        Upload dokumen pertama
-                      </Button>
+                      <PermissionGate require="knowledge.manage">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="mt-3"
+                          onClick={() => setUploadOpen(true)}
+                        >
+                          <HugeiconsIcon icon={FileUploadIcon} strokeWidth={2} />
+                          Upload dokumen pertama
+                        </Button>
+                      </PermissionGate>
                     </TableCell>
                   </TableRow>
                 ) : filtered.length === 0 ? (
@@ -689,16 +696,18 @@ export default function KnowledgePage() {
                           >
                             <HugeiconsIcon icon={ViewIcon} strokeWidth={2} />
                           </Button>
-                          <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={`Hapus dokumen ${doc.title}`}
-                            title="Hapus"
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => setDeleteTarget(doc)}
-                          >
-                            <HugeiconsIcon icon={Delete01Icon} strokeWidth={2} />
-                          </Button>
+                          <PermissionGate require="knowledge.manage">
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`Hapus dokumen ${doc.title}`}
+                              title="Hapus"
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => setDeleteTarget(doc)}
+                            >
+                              <HugeiconsIcon icon={Delete01Icon} strokeWidth={2} />
+                            </Button>
+                          </PermissionGate>
                         </div>
                       </TableCell>
                     </TableRow>

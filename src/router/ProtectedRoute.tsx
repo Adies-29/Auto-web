@@ -1,8 +1,8 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import { getAccessToken } from '@/admin/services/tokenStorage';
 
 export default function ProtectedRoute() {
-  // sementara cek token dari localStorage (nanti: dari authStore Zustand)
-  const token = localStorage.getItem('accessToken');
+  const token = getAccessToken();
 
   if (!token) {
     return <Navigate to="/admin/login" replace />;

@@ -17,7 +17,10 @@ export default function LoginPage() {
   const errorMessage = loginMutation.isError
     ? (() => {
         const error = loginMutation.error;
-        if (error instanceof Error && error.message === 'Akun ini bukan akun admin.') {
+        if (
+          error instanceof Error &&
+          error.message === 'Akun ini tidak memiliki izin akses panel admin.'
+        ) {
           return error.message;
         }
         const status = (error as { response?: { status?: number } })?.response?.status;

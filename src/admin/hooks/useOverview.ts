@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import * as overviewService from '../services/overviewService';
 
-export const useOverview = () =>
+export const useOverview = (enabled = true) =>
   useQuery({
     queryKey: ['overview', 'stats'],
     queryFn: overviewService.getOverview,
+    enabled,
   });
 
 export const useFleetLive = (params?: {

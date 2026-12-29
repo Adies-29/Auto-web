@@ -1,89 +1,70 @@
-import { api } from './api';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { queryClient } from '@/lib/queryClient';
+import { api, rawAuthApi, resetForceLogoutState } from './api';
+import {
+  ADMIN_PANEL_ENTRY_PERMISSIONS,
+  canAccessAdminPanel,
+  canManageVehicleCatalog,
+  hasAnyPermission,
+  hasPermission,
+} from './authPermissions';
+import {
+  ACCESS_TOKEN_STORAGE_KEY,
+  ADMIN_USER_STORAGE_KEY,
+  REFRESH_TOKEN_STORAGE_KEY,
+  clearAuthSession,
+  getAccessToken,
+  getRefreshToken,
+  getStoredAdminUser,
+  setAuthSession,
+  setStoredAdminUser,
+  type AuthSession,
+  type AuthUser,
+} from './tokenStorage';
 
-export const ADMIN_USER_STORAGE_KEY = 'adminUser';
+export {
+  ACCESS_TOKEN_STORAGE_KEY,
+  ADMIN_PANEL_ENTRY_PERMISSIONS,
+  ADMIN_USER_STORAGE_KEY,
+  REFRESH_TOKEN_STORAGE_KEY,
+  canAccessAdminPanel,
+  canManageVehicleCatalog,
+  clearAuthSession,
+  getAccessToken,
+  getRefreshToken,
+  getStoredAdminUser,
+  hasAnyPermission,
+  hasPermission,
+  setAuthSession,
+  setStoredAdminUser,
+};
+export type { AuthSession, AuthUser };
 
 export type LoginRequest = {
   email: string;
   password: string;
 };
 
-export type AuthUser = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  role: 'ADMIN' | 'DRIVER';
-  roles?: string[];
-  permissions?: string[];
-  isActive?: boolean;
-  createdAt: string;
-  updatedAt: string;
+export type LoginResponse = AuthSession;
+
+export type LogoutAllResult = {
+  remoteRevoked: boolean;
+  revokedCount?: number;
 };
 
-export type LoginResponse = {
-  accessToken: string;
-  refreshToken?: string;
-  user: AuthUser;
-};
+const LOGOUT_REQUEST_TIMEOUT_MS = 3_000;
 
-export function getStoredAdminUser(): AuthUser | null {
-  try {
-    const raw = localStorage.getItem(ADMIN_USER_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed === 'object' && parsed !== null && 'id' in parsed) {
-      return parsed as AuthUser;
-    }
-    return null;
-  } catch {
-    return null;
+function redirectToLogin(redirect?: (path: string) => void): void {
+  if (redirect) {
+    redirect('/admin/login');
+    return;
   }
-}
-
-export function setStoredAdminUser(user: AuthUser | null) {
-  try {
-    if (user) {
-      localStorage.setItem(ADMIN_USER_STORAGE_KEY, JSON.stringify(user));
-    } else {
-      localStorage.removeItem(ADMIN_USER_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage errors
+  if (
+    typeof window !== 'undefined' &&
+    window.location.pathname !== '/admin/login'
+  ) {
+    window.location.replace('/admin/login');
   }
-}
-
-export function hasPermission(
-  permissions: readonly string[] | undefined,
-  requiredPermission: string,
-): boolean {
-  if (!permissions || permissions.length === 0) return false;
-  const [moduleName] = requiredPermission.split('.');
-  return permissions.some(
-    (perm) =>
-      perm === requiredPermission ||
-      perm === '*.*' ||
-      perm === 'all.manage' ||
-      (moduleName ? perm === `${moduleName}.manage` || perm === `${moduleName}.*` : false),
-  );
-}
-
-export function canManageVehicleCatalog(
-  user: AuthUser | null,
-  allowDevBypass = false,
-): boolean {
-  const token = localStorage.getItem('accessToken');
-  if (!token && allowDevBypass) {
-    return true;
-  }
-  if (!user) {
-    // Token exists before /auth/me hydrates
-    return Boolean(token);
-  }
-  if (Array.isArray(user.permissions)) {
-    return hasPermission(user.permissions, 'vehicle_catalog.manage');
-  }
-  return user.role === 'ADMIN' || Boolean(user.roles?.includes('admin'));
 }
 
 export const getCurrentUser = async (): Promise<AuthUser> => {
@@ -93,7 +74,7 @@ export const getCurrentUser = async (): Promise<AuthUser> => {
 };
 
 export const useCurrentAdmin = () => {
-  const hasToken = Boolean(localStorage.getItem('accessToken'));
+  const hasToken = Boolean(getAccessToken());
   return useQuery({
     queryKey: ['auth', 'me'],
     queryFn: getCurrentUser,
@@ -105,9 +86,11 @@ export const useCurrentAdmin = () => {
 
 export const login = async (payload: LoginRequest): Promise<LoginResponse> => {
   const res = await api.post<LoginResponse>('/auth/login', payload);
-  if (res.data.user.role !== 'ADMIN') {
-    throw new Error('Akun ini bukan akun admin.');
+  if (!canAccessAdminPanel(res.data.user, false)) {
+    throw new Error('Akun ini tidak memiliki izin akses panel admin.');
   }
+  setAuthSession(res.data);
+  resetForceLogoutState();
   return res.data;
 };
 
@@ -115,17 +98,67 @@ export const useLogin = () => {
   const mutation = useMutation({
     mutationFn: login,
     onSuccess: (data) => {
-      localStorage.setItem('accessToken', data.accessToken);
-      setStoredAdminUser(data.user);
-      window.location.href = '/admin';
+      queryClient.setQueryData(['auth', 'me'], data.user);
+      window.location.replace('/admin');
     },
   });
 
   return mutation;
 };
 
-export const logout = () => {
-  localStorage.removeItem('accessToken');
-  setStoredAdminUser(null);
-  window.location.href = '/';
+export const logout = async (
+  redirect?: (path: string) => void,
+): Promise<void> => {
+  const accessToken = getAccessToken();
+  const refreshToken = getRefreshToken();
+
+  if (accessToken && refreshToken) {
+    try {
+      await rawAuthApi.post(
+        '/auth/logout',
+        { refreshToken },
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          timeout: LOGOUT_REQUEST_TIMEOUT_MS,
+        },
+      );
+    } catch {
+      // Abaikan kegagalan jaringan/token expired agar logout lokal selalu berhasil.
+    }
+  }
+
+  clearAuthSession();
+  queryClient.clear();
+  redirectToLogin(redirect);
+};
+
+export const logoutAllSessions = async (
+  redirect?: (path: string) => void,
+): Promise<LogoutAllResult> => {
+  const accessToken = getAccessToken();
+  let remoteRevoked = false;
+  let revokedCount: number | undefined;
+
+  if (accessToken) {
+    try {
+      const { data } = await rawAuthApi.post<{
+        loggedOut?: boolean;
+        revokedCount?: number;
+      }>('/auth/logout-all', undefined, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        timeout: LOGOUT_REQUEST_TIMEOUT_MS,
+      });
+      remoteRevoked = true;
+      if (typeof data?.revokedCount === 'number') {
+        revokedCount = data.revokedCount;
+      }
+    } catch {
+      remoteRevoked = false;
+    }
+  }
+
+  clearAuthSession();
+  queryClient.clear();
+  redirectToLogin(redirect);
+  return { remoteRevoked, revokedCount };
 };
