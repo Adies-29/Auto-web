@@ -2,6 +2,8 @@
 /** @jsx h */
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import carImage from '../../assets/img/Mobil 2 belakang.png';
+import engineImage from '../../assets/img/engine.webp';
+import cyl1Mask from '../../assets/img/engine-cyl1.webp';
 import { h } from './jsx.tsx';
 
 const CAR_IMAGE = carImage;
@@ -21,27 +23,41 @@ const ROWS: ReadonlyArray<ReadonlyArray<readonly [string, string]>> = [
   [['Kode', 'P0301'], ['Status', 'Diperbaiki bengkel']],
 ];
 
-/** Gambar garis flat-six (ilustrasi) dengan garis penunjuk ke silinder 1. */
-function engineSvg(): string {
-  let parts = '';
-  for (let row = 0; row < 3; row++) {
-    const y = 82 + row * 94;
-    for (const x of [116, 380]) {
-      const headX = x === 116 ? x - 34 : x + 104;
-      let fins = '';
-      for (let i = 1; i <= 6; i++) fins += `<path d="M${x + i * 14} ${y - 6}v82"/>`;
-      parts += `<g ${row === 0 && x === 116 ? 'data-cyl1' : ''}>
-        <rect x="${x}" y="${y}" width="104" height="70"/>${fins}
-        <rect x="${headX}" y="${y + 6}" width="34" height="58"/></g>`;
-    }
-    parts += `<circle cx="300" cy="${y + 35}" r="24"/><path d="M220 ${y + 35}h56M324 ${y + 35}h56"/>
-      <path d="M300 ${y + 3}v64M268 ${y + 35}h64" stroke-dasharray="6 5" stroke-width="0.8"/>`;
+/**
+ * Mesin 4 silinder DOHC generik (render 3D, ilustrasi). Silinder 1 ada di sisi puli.
+ * Sorotan memakai topeng yang dirender dari model yang sama, jadi bentuknya pas.
+ * Koordinat callout mengikuti ukuran gambar 1376 x 1155.
+ */
+function createEngineVisual(): { root: HTMLElement; cyl1: HTMLElement; tint: HTMLElement; callout: HTMLElement } {
+  const tint = (<span className="absolute inset-0 bg-red-600 transition-colors duration-500" />) as HTMLElement;
+  for (const prefix of ['mask', '-webkit-mask']) {
+    tint.style.setProperty(`${prefix}-image`, `url("${cyl1Mask}")`);
+    tint.style.setProperty(`${prefix}-size`, '100% 100%');
   }
-  return `<svg viewBox="60 0 480 410" class="h-auto w-full" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-    ${parts}<rect x="232" y="62" width="136" height="300" rx="20"/>
-    <path d="M250 62C250 24 350 24 350 62M270 362v34h60v-34"/>
-    <g data-callout><path d="M150 82V30H70"/><circle cx="150" cy="82" r="4" fill="currentColor"/>
-    <text x="70" y="20" fill="currentColor" stroke="none" font-size="17">Silinder 1</text></g></svg>`;
+  // Glow dipasang di pembungkus, karena filter pada elemen bertopeng akan ikut terpotong
+  const cyl1 = (
+    <div className="absolute inset-0 opacity-0 transition-opacity duration-500 [filter:drop-shadow(0_0_10px_rgba(220,38,38,0.8))]">
+      {tint}
+    </div>
+  ) as HTMLElement;
+
+  const callout = (<div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500" />) as HTMLElement;
+  callout.innerHTML = `
+    <svg viewBox="0 0 1376 1155" class="absolute inset-0 h-full w-full" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d="M497 165L410 45H250" stroke-width="1.25" vector-effect="non-scaling-stroke"/>
+      <circle cx="497" cy="165" r="9" fill="currentColor"/>
+    </svg>
+    <span class="absolute right-[82.5%] top-[3.9%] -translate-y-1/2 whitespace-nowrap text-xs font-medium md:text-sm">Silinder 1</span>`;
+
+  const root = (
+    <div className="relative aspect-[1376/1155] w-full">
+      <img src={engineImage} alt="Ilustrasi mesin 4 silinder" draggable="false" className="h-full w-full object-contain" />
+      {cyl1}
+      {callout}
+    </div>
+  ) as HTMLElement;
+
+  return { root, cyl1, tint, callout };
 }
 
 const clamp = (n: number): number => Math.min(Math.max(n, 0), 1);
@@ -72,10 +88,12 @@ export function createDiagnosisStory(): HTMLElement {
     </div>
   ) as HTMLElement;
 
-  const engine = (<div className="absolute left-1/2 top-1/2 w-[min(100%,56svh)] -translate-x-1/2 -translate-y-1/2 text-ink opacity-0" />) as HTMLElement;
-  engine.innerHTML = engineSvg();
-  const cyl1 = engine.querySelector('[data-cyl1]') as SVGGElement;
-  const callout = engine.querySelector('[data-callout]') as SVGGElement;
+  const { root: engineVisual, cyl1, tint, callout } = createEngineVisual();
+  const engine = (
+    <div className="absolute left-1/2 top-1/2 w-[min(100%,52svh)] -translate-x-1/2 -translate-y-1/2 text-ink opacity-0 md:w-[min(100%,70svh)]">
+      {engineVisual}
+    </div>
+  ) as HTMLElement;
 
   const panels = STEPS.map(
     (step, i) =>
@@ -142,16 +160,20 @@ export function createDiagnosisStory(): HTMLElement {
     // Mobil mengecil ke pojok sebagai peta lokasi, gambar mesin mengambil tempatnya
     const move = ease(p, 0.3, 0.42);
     car.style.transformOrigin = 'top right';
-    car.style.transform = `translateY(${-move * 12}%) scale(${1 - 0.68 * move})`;
+    car.style.transform = `translate(${move * 14}%, ${-move * 28}%) scale(${1 - 0.7 * move})`;
     engine.style.opacity = String(ease(p, 0.34, 0.44));
     // Di layar sempit tidak ada ruang untuk peta lokasi
     car.style.opacity = window.innerWidth < 768 ? String(1 - move) : '1';
 
     const fault = step === 1;
-    cyl1.classList.toggle('text-red-600', fault);
-    cyl1.setAttribute('stroke-width', fault || step === 3 ? '3' : '1.5');
-    cyl1.classList.toggle('text-brand', step === 3);
-    callout.style.opacity = step === 1 || step === 3 ? '1' : '0';
+    // Tahap 2: gangguan (merah). Tahap 4: sudah diperbaiki (warna brand). Selain itu normal.
+    const repaired = step === 3;
+    cyl1.style.opacity = fault ? '0.78' : repaired ? '0.65' : '0';
+    cyl1.style.filter = repaired ? 'none' : '';
+    cyl1.classList.toggle('animate-pulse', fault);
+    cyl1.classList.toggle('motion-reduce:animate-none', fault);
+    tint.classList.toggle('!bg-brand', repaired);
+    callout.style.opacity = fault || repaired ? '1' : '0';
 
     panels.forEach((panel, i) => {
       panel.style.opacity = i === step ? '1' : '0';
