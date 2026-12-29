@@ -5,8 +5,8 @@ import { useLogin } from '../services/authService';
 import carBack from '@/assets/img/Mobil 2 belakang.jpg';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('admin@auto.local');
-  const [password, setPassword] = useState('Admin123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const loginMutation = useLogin();
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -67,7 +67,7 @@ export default function LoginPage() {
                   id="email"
                   type="email"
                   autoComplete="email"
-                  placeholder="admin@auto.local"
+                  placeholder="nama@domain.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={loginMutation.isPending}
